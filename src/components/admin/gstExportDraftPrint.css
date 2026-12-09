@@ -14,3 +14,6 @@ tr { break-inside: avoid; }
   .gst-sheet__total td, .gst-sheet__total th { height: 39px; }
   .gst-sheet__sign div + div { margin-top: 14px; }
 }
+.gst-sheet table { font: inherit; }
+.gst-sheet__goods thead tr:last-child th { font-size: 7.5px; }
+.gst-sheet__total th { font-size: 8px; white-space: nowrap; }
