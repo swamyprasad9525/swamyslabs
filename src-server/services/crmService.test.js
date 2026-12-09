@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import Lead from '../models/Lead.js';
 import {
   CrmError,
   appendManualActivity,
@@ -132,6 +133,32 @@ describe('Lead persistence and idempotency', () => {
     expect(events).toEqual(['persist', 'notify', 'status']);
     expect(result.duplicate).toBe(false);
     expect(created.notification.emailStatus).toBe('SENT');
+  });
+
+  it('stores structured quotation data even when the buyer leaves the phone blank', async () => {
+    const quote = validatePublicEnquiry({
+      requestType: 'TRADE_QUOTE', source: 'STONE_ENQUIRY', customerName: 'Buyer',
+      company: 'Example Trade Co', email: 'buyer@example.com', productName: 'Napa Limestone Slabs',
+      format: 'Cut to size', destinationCountry: 'Canada', destinationPort: 'Vancouver',
+      quantity: '120', quantityUnit: 'pieces',
+    }).value;
+    const LeadModel = {
+      findOne: vi.fn().mockResolvedValue(null),
+      create: vi.fn(async (input) => {
+        const model = new Lead(input);
+        await model.validate();
+        return model;
+      }),
+      updateOne: vi.fn().mockResolvedValue(undefined),
+    };
+    const notify = vi.fn();
+    const result = await persistLeadSubmission({ payload: quote, notify, LeadModel, CounterModel: fakeCounter() });
+    const saved = result.lead.toObject();
+    expect(saved.contact.phone).toBeUndefined();
+    expect(saved.project).toMatchObject({ destinationCountry: 'Canada', destinationPort: 'Vancouver' });
+    expect(saved.materialContext).toMatchObject({ format: 'Cut to size', quantity: '120', quantityUnit: 'pieces' });
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(publicLeadResponse(result.lead)).not.toHaveProperty('contact');
   });
 
   it('keeps the durable lead successful when email delivery fails', async () => {

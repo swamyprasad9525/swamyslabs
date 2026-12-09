@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview",
-    "server": "node server.js"
+    "server": "node server.js",
+    "postbuild": "node scripts/omit-legacy-public-images.js"
   },
   "dependencies": {
     "@react-three/drei": "^9.88.17",

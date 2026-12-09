@@ -7,10 +7,10 @@ import { cn } from '../../lib/utils';
 import { ActionLink, Container } from '../ui/DesignPrimitives';
 
 const navigation = [
-  { label: 'Stones', to: '/stones' },
+  { label: 'Materials', to: '/stones' },
   { label: 'Project Planner', to: '/project-planner' },
   { label: 'Capabilities', to: '/#capabilities' },
-  { label: 'Applications', to: '/#applications' },
+  { label: 'Buyer Guide', to: '/buyer-guide' },
   { label: 'About', to: '/about' },
   { label: 'Contact', to: '/contact' },
 ];
@@ -40,9 +40,10 @@ export default function PublicHeader() {
   }, [open]);
 
   return (
-    <header className={cn('fixed inset-x-0 top-0 z-[70] border-b transition-colors duration-300', overHero ? 'border-white/15 bg-stone-950/20 text-white' : 'border-stone-200/80 bg-[rgba(247,244,238,.94)] text-stone-950 shadow-[0_8px_30px_rgba(28,25,23,.06)] backdrop-blur-xl')}>
+    <header className={cn('fixed inset-x-0 top-0 z-[70] border-b transition-colors duration-300', overHero ? 'border-white/15 bg-[#11251d]/95 text-white' : 'border-stone-200/80 bg-[rgba(247,244,238,.94)] text-stone-950 shadow-[0_8px_30px_rgba(28,25,23,.06)] backdrop-blur-xl')}>
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[80] focus:bg-white focus:p-3 focus:text-stone-950">Skip to main content</a>
       <Container size="wide" className="flex h-[72px] items-center justify-between lg:h-20">
-        <Link to="/" aria-label="Swamy Slabs home" className="group flex shrink-0 items-center gap-3 whitespace-nowrap font-serif text-xl font-semibold tracking-[-0.03em] sm:text-2xl">
+        <Link to="/" aria-label="Swamy Slabs home" className="group flex shrink-0 items-center gap-2 whitespace-nowrap font-serif text-base font-semibold sm:text-xl tracking-[-0.03em] sm:text-2xl">
           <span className={cn('h-8 w-[3px] transition-colors', overHero ? 'bg-[#c7935f]' : 'bg-[var(--color-brand)]')} aria-hidden="true" />
           SWAMY SLABS
         </Link>
@@ -59,7 +60,7 @@ export default function PublicHeader() {
             <span className="hidden sm:inline">Project Selection</span>
             {cartCount > 0 && <span className="selection-count">{cartCount}</span>}
           </button>
-          <ActionLink to="/contact?intent=quote" className="hidden sm:inline-flex">Request Quote</ActionLink>
+          <Link to="/contact?intent=quote" className={cn("buyer-action", overHero ? "buyer-action-light" : "buyer-action-dark")}><span className="hidden sm:inline">Request a quote</span><span className="sm:hidden">Quote</span></Link>
           <button type="button" className="grid h-11 w-11 place-items-center rounded-full border border-current/25 xl:hidden" onClick={() => setOpen(value => !value)} aria-expanded={open} aria-controls="mobile-navigation" aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}>
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>

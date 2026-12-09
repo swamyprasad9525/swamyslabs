@@ -104,7 +104,7 @@ export default function MaterialPreview({ stone, mode = 'floor', onModeChange, a
           <div className="absolute inset-0 grid place-items-center px-8 text-center">
             <div className="max-w-xs border border-white/60 bg-white/75 p-6 backdrop-blur-sm">
               <p className="font-serif text-2xl text-stone-900">Select a material to begin.</p>
-              <p className="mt-2 text-sm leading-6 text-stone-600">Its recorded stone image will appear in this conceptual surface setting.</p>
+              <p className="mt-2 text-sm leading-6 text-stone-600">Actual stock photos can be requested from the material page. The layout shown is conceptual.</p>
             </div>
           </div>
         )}

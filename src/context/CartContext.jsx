@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { getStoneById, getStoneBySlug } from '../lib/catalog';
+import { getBuyerMaterial } from '../lib/buyerCatalog';
 
 const CartContext = createContext({
     cartItems: [],
@@ -17,7 +17,7 @@ const CartContext = createContext({
 export const useCart = () => useContext(CartContext);
 
 function normalizeSelectionItem(item) {
-    const stone = getStoneById(item?.stoneId || item?.id) || getStoneBySlug(item?.slug);
+    const stone = getBuyerMaterial(item?.slug);
     const id = String(item?.stoneId || item?.id || stone?.id || '');
 
     return {
@@ -26,10 +26,10 @@ function normalizeSelectionItem(item) {
         stoneId: id,
         slug: item?.slug || stone?.slug || null,
         name: item?.name || stone?.name || 'Selected stone',
-        image: item?.image || item?.images?.[0] || stone?.images?.[0] || null,
+        image: stone?.images?.[0] || null,
         materialFamily: item?.materialFamily || item?.category || stone?.materialFamily || null,
-        finish: item?.finish || item?.selectedFinish || stone?.finishes?.[0] || null,
-        thickness: item?.thickness || stone?.thicknesses?.[0] || null,
+        finish: item?.selectedFinish || null,
+        thickness: item?.requestedThickness || null,
         quantity: Math.max(1, Number(item?.quantity) || 1),
     };
 }

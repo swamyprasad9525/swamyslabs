@@ -382,7 +382,8 @@ export default function LeadDetailPage() {
                     </a>
                   ) : 'Not provided'}
                 </InfoRow>
-                <InfoRow label="Location" value={lead.project?.location} />
+                <InfoRow label={lead.project?.destinationCountry ? "Destination country" : "Location"} value={lead.project?.destinationCountry || lead.project?.location} />
+                {lead.project?.destinationPort && <InfoRow label="Destination port or city" value={lead.project.destinationPort} />}
               </dl>
               {(lead.contact?.email || lead.contact?.phone) && (
                 <div className="flex flex-wrap gap-2 border-t border-stone-100 py-4">
@@ -429,7 +430,8 @@ export default function LeadDetailPage() {
               <InfoRow label="Finish" value={lead.materialContext?.finish} />
               <InfoRow label="Thickness" value={lead.materialContext?.thickness} />
               <InfoRow label="Application" value={lead.materialContext?.application} />
-              <InfoRow label="Quantity" value={lead.materialContext?.quantity} />
+              {lead.materialContext?.format && <InfoRow label="Format and dimensions" value={lead.materialContext.format} />}
+              <InfoRow label="Quantity" value={[lead.materialContext?.quantity, lead.materialContext?.quantityUnit].filter(Boolean).join(" ")} />
             </dl>
             {lead.materialSelections?.length > 0 && (
               <div className="border-t border-stone-100 py-4">
@@ -596,7 +598,7 @@ export default function LeadDetailPage() {
                 <div className="space-y-3">
                   {!hasConversionIdentity && (
                     <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-                      A customer name and phone number are required before conversion.
+                      You can follow up by email. The current customer records require a name and phone number for conversion.
                     </p>
                   )}
                   <button

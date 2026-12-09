@@ -12,6 +12,7 @@ import { getStoneById } from './lib/catalog';
 const StonesPage = lazy(() => import('./pages/StonesPage'));
 const StoneDetailsPage = lazy(() => import('./pages/StoneDetailsPage'));
 const ProjectPlannerPage = lazy(() => import('./pages/ProjectPlannerPage'));
+const BuyerGuidePage = lazy(() => import('./pages/BuyerGuidePage'));
 const ContactPage = lazy(() => import('./pages/ContactPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
@@ -80,10 +81,11 @@ export default function App() {
             <Route path="/collection/:id" element={<LegacyStoneRedirect />} />
             <Route path="/about" element={
               <PageTransition>
-                <SEO title="About Swamy Slabs | Natural Stone Processing" description="Learn about Swamy Slabs and its approach to natural stone selection, shaping, finishing and calibration for project use." />
+                <SEO canonicalPath="/about" title="About Swamy Slabs | Natural Stone Processing" description="Learn about Swamy Slabs and its approach to natural stone selection, shaping, finishing and calibration for project use." />
                 <div className="min-h-screen bg-stone-50"><AboutSection /></div>
               </PageTransition>
             } />
+            <Route path="/buyer-guide" element={<PageTransition><BuyerGuidePage /></PageTransition>} />
             <Route path="/contact" element={<PageTransition><ContactPage /></PageTransition>} />
             <Route path="*" element={<PageTransition><NotFoundPage /></PageTransition>} />
           </Route>

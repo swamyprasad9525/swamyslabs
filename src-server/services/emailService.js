@@ -41,7 +41,8 @@ export async function sendLeadNotification({ lead, attachment }) {
       ${row('Company', contact.company)}
       ${row('Email', contact.email)}
       ${row('Phone', contact.phone)}
-      ${row('Project location', project.location)}
+      ${project.destinationCountry ? row('Destination country', project.destinationCountry) : row('Project location', project.location)}
+      ${row('Destination port or city', project.destinationPort)}
       ${row('Preferred contact time', project.preferredContactTime)}
       ${row('Stone', material.stoneName)}
       ${row('Stone ID', material.stoneId)}
@@ -50,7 +51,8 @@ export async function sendLeadNotification({ lead, attachment }) {
       ${row('Finish', material.finish)}
       ${row('Thickness', material.thickness)}
       ${row('Application', material.application)}
-      ${row('Quantity', material.quantity)}
+      ${row('Format and dimensions', material.format)}
+      ${row('Quantity', [material.quantity, material.quantityUnit].filter(Boolean).join(' '))}
       ${row('Entered project size', project.enteredArea)}
       ${row('Project area (sq.ft)', estimate.projectAreaSqFt)}
       ${row('Planning allowance (%)', estimate.planningAllowancePercent)}

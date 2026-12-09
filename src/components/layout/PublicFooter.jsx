@@ -6,7 +6,7 @@ const capabilities = ['Shaping', 'Cutting', 'Polishing', 'Honing', 'Tumbling', '
 
 export default function PublicFooter() {
   return (
-    <footer className="bg-[#171613] text-stone-300">
+    <footer className="bg-[#11251d] text-stone-300">
       <Container size="wide" className="py-16 lg:py-20">
         <div className="grid gap-12 border-b border-white/10 pb-14 lg:grid-cols-[1.35fr_.7fr_.8fr_1fr]">
           <div>
@@ -18,7 +18,8 @@ export default function PublicFooter() {
             <h2 className="footer-heading">Explore</h2>
             <ul className="footer-links">
               <li><Link to="/">Home</Link></li>
-              <li><Link to="/stones">Stones</Link></li>
+              <li><Link to="/stones">Materials</Link></li>
+              <li><Link to="/buyer-guide">Buyer guide</Link></li>
               <li><Link to="/about">About</Link></li>
               <li><Link to="/contact">Contact</Link></li>
             </ul>

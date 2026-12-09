@@ -2,7 +2,7 @@ import React from 'react';
 import { Helmet } from 'react-helmet-async';
 
 export const SITE_URL = 'https://swamyslabs.vercel.app';
-const DEFAULT_OG_IMAGE = `${SITE_URL}/ssi_logo.png`;
+const DEFAULT_OG_IMAGE = `${SITE_URL}/ssi_logo.webp`;
 
 export function toAbsoluteSiteUrl(value = '') {
     if (/^https?:\/\//i.test(value)) return value;

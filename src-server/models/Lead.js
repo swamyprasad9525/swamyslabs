@@ -37,10 +37,12 @@ const leadSchema = new Schema({
     name: { type: String, trim: true, maxlength: 120 },
     company: { type: String, trim: true, maxlength: 160 },
     email: { type: String, trim: true, lowercase: true, maxlength: 254 },
-    phone: { type: String, trim: true, maxlength: 20, required: true },
+    phone: { type: String, trim: true, maxlength: 20 },
   },
   project: {
     location: { type: String, trim: true, maxlength: 200 },
+    destinationCountry: { type: String, trim: true, maxlength: 100 },
+    destinationPort: { type: String, trim: true, maxlength: 120 },
     message: { type: String, trim: true, maxlength: 3000 },
     application: { type: String, trim: true, maxlength: 160 },
     enteredArea: { type: String, trim: true, maxlength: 160 },
@@ -55,7 +57,9 @@ const leadSchema = new Schema({
     finish: { type: String, trim: true, maxlength: 120 },
     thickness: { type: String, trim: true, maxlength: 50 },
     application: { type: String, trim: true, maxlength: 160 },
+    format: { type: String, trim: true, maxlength: 160 },
     quantity: { type: String, trim: true, maxlength: 100 },
+    quantityUnit: { type: String, trim: true, maxlength: 24 },
   },
   materialSelections: {
     type: [materialSelectionSchema],

@@ -11,7 +11,7 @@ export default function SchemaMarkup() {
         url: SITE_URL,
         logo: {
             '@type': 'ImageObject',
-            url: `${SITE_URL}/ssi_logo.png`,
+            url: `${SITE_URL}/ssi_logo.webp`,
         },
         description: 'Natural stone selection, shaping, cutting, polishing, honing, tumbling and calibration for architectural and project requirements.',
         contactPoint: {
@@ -28,7 +28,6 @@ export default function SchemaMarkup() {
         knowsAbout: [
             'Natural stone',
             'Limestone',
-            'Sandstone',
             'Stone shaping',
             'Stone cutting',
             'Stone polishing',
