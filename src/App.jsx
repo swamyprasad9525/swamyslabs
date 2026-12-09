@@ -28,6 +28,10 @@ const InventoryBatchDetailPage = lazy(() => import('./pages/admin/InventoryBatch
 const InvoiceListPage = lazy(() => import('./pages/admin/InvoiceListPage'));
 const InvoiceFormPage = lazy(() => import('./pages/admin/InvoiceFormPage'));
 const InvoiceViewPage = lazy(() => import('./pages/admin/InvoiceViewPage'));
+const CatalogProductsPage = lazy(() => import('./pages/admin/CatalogProductsPage'));
+const ExportDraftListPage = lazy(() => import('./pages/admin/ExportDraftListPage'));
+const ExportDraftFormPage = lazy(() => import('./pages/admin/ExportDraftFormPage'));
+const ExportArchivePage = lazy(() => import('./pages/admin/ExportArchivePage'));
 const AdminNotFoundPage = lazy(() => import('./pages/admin/AdminNotFoundPage'));
 
 const RouteFallback = () => (
@@ -104,6 +108,11 @@ export default function App() {
                 <Route path="inventory/batches/new" element={<InventoryBatchFormPage />} />
                 <Route path="inventory/batches/:id" element={<InventoryBatchDetailPage />} />
                 <Route path="inventory/batches/:id/edit" element={<InventoryBatchFormPage />} />
+                <Route path="products" element={<CatalogProductsPage />} />
+                <Route path="export-drafts" element={<ExportDraftListPage />} />
+                <Route path="export-drafts/new" element={<ExportDraftFormPage />} />
+                <Route path="export-drafts/:id" element={<ExportDraftFormPage />} />
+                <Route path="export-archive" element={<ExportArchivePage />} />
                 <Route path="invoices" element={<InvoiceListPage />} />
                 <Route path="invoices/new" element={<InvoiceFormPage />} />
                 <Route path="invoices/:id" element={<InvoiceViewPage />} />

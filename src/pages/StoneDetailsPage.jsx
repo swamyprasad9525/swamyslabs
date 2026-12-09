@@ -8,13 +8,16 @@ import { getRelatedStones } from '../lib/catalog';
 import MaterialArtwork from '../components/stones/MaterialArtwork';
 import MaterialMediaViewer from '../components/stones/MaterialMediaViewer';
 import StoneCard from '../components/stones/StoneCard';
-import { buyerMaterials, buyerQuotePath, getBuyerMaterial } from '../lib/buyerCatalog';
+import { buyerQuotePath } from '../lib/buyerCatalog';
+import { useBuyerCatalog } from '../context/BuyerCatalogContext';
 
 export default function StoneDetailsPage() {
   const { slug } = useParams();
+  const { items: buyerMaterials, findMaterial: getBuyerMaterial, pending } = useBuyerCatalog();
   const stone = getBuyerMaterial(slug);
   const { addToCart, setIsCartOpen, cartItems } = useCart();
 
+  if (pending) return <main className="px-6 py-20" role="status">Loading material…</main>;
   if (!stone) return (
     <main className="bg-[#f5f5ee] py-20 text-[#192d24]">
       <SEO title="Material not listed" description="Explore the current Swamy Slabs material selection or ask us about a specific stone." noIndex />
@@ -26,7 +29,7 @@ export default function StoneDetailsPage() {
   const quotePath = buyerQuotePath(stone.slug);
   const samplePath = `${quotePath}&topic=stock-photos`;
   const selected = cartItems.some(item => getBuyerMaterial(item.slug)?.slug === stone.slug);
-  const addSelection = () => selected ? setIsCartOpen(true) : addToCart({ id: stone.id, slug: stone.slug, name: stone.name, materialFamily: stone.materialFamily, quantity: 1 });
+  const addSelection = () => selected ? setIsCartOpen(true) : addToCart({ id: stone.id, slug: stone.slug, name: stone.name, materialFamily: stone.materialFamily, image: stone.images?.[0], quantity: 1 });
   const related = getRelatedStones(stone, 3, buyerMaterials);
   const media = stone.images.map(src => ({ src, alt: `${stone.name} ${stone.referenceMedia ? 'reference photo' : 'sample'}` }));
   const structuredData = {

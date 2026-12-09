@@ -26,7 +26,7 @@ function normalizeSelectionItem(item) {
         stoneId: id,
         slug: item?.slug || stone?.slug || null,
         name: item?.name || stone?.name || 'Selected stone',
-        image: stone?.images?.[0] || null,
+        image: item?.image || stone?.images?.[0] || null,
         materialFamily: item?.materialFamily || item?.category || stone?.materialFamily || null,
         finish: item?.selectedFinish || null,
         thickness: item?.requestedThickness || null,

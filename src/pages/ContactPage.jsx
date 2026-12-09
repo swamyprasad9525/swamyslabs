@@ -3,12 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, CircleCheck, Mail, MapPin, MessageCircle } from 'lucide-react';
 import SEO from '../components/SEO';
 import { apiRequest, createSubmissionId } from '../lib/api';
-import { getAllStones } from '../lib/catalog';
-import { buyerMaterials, getBuyerMaterial } from '../lib/buyerCatalog';
+import { useBuyerCatalog } from '../context/BuyerCatalogContext';
 
 const fieldClass = 'mt-2 block min-h-12 w-full border border-stone-300 bg-white px-3 py-2.5 text-base text-stone-950 placeholder:text-stone-500 focus:border-[var(--color-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand)]/40';
 const units = ['m²', 'ft²', 'pieces', 'linear metres', 'tonnes', 'containers'];
-const quoteFamilies = buyerMaterials.map(({ name }) => name);
 const queryAliases = {
   'tandur-yellow': 'tandur-yellow-limestone',
   napa: 'napa-limestone-slabs',
@@ -20,16 +18,12 @@ const queryAliases = {
   'kadappa-black-limestone': 'kadapa-black-limestone',
 };
 
-function resolveMaterial(raw) {
+function resolveMaterial(raw, getBuyerMaterial, quoteFamilies) {
   const trimmed = typeof raw === 'string' ? raw.trim().slice(0, 180) : '';
   if (!trimmed) return '';
   const normalized = trimmed.toLowerCase();
   const buyerMaterial = getBuyerMaterial(Object.hasOwn(queryAliases, normalized) ? queryAliases[normalized] : normalized);
   if (buyerMaterial) return buyerMaterial.name;
-  const fromCatalog = getAllStones().find(({ slug, name }) => (
-    slug.toLowerCase() === normalized || name.toLowerCase() === normalized
-  ));
-  if (fromCatalog) return fromCatalog.name;
   return quoteFamilies.find(name => name.toLowerCase() === normalized) || '';
 }
 
@@ -42,7 +36,7 @@ function Field({ caption, name, optional, type = 'text', className = '', ...inpu
   );
 }
 
-function QuoteForm({ material, asksForStockPhotos }) {
+function QuoteForm({ material, asksForStockPhotos, quoteFamilies }) {
   const [result, setResult] = useState({ status: 'idle', message: '' });
   const submission = useRef('');
   const pending = useRef(false);
@@ -163,7 +157,10 @@ function QuoteForm({ material, asksForStockPhotos }) {
 
 export default function ContactPage() {
   const [query] = useSearchParams();
-  const material = resolveMaterial(query.get('stone'));
+  const { items, findMaterial, pending } = useBuyerCatalog();
+  const quoteFamilies = [...new Set(items.map(({ name }) => name))];
+  const rawMaterial = query.get('stone');
+  const material = resolveMaterial(rawMaterial, findMaterial, quoteFamilies);
   const asksForStockPhotos = query.get('topic') === 'stock-photos';
 
   return (
@@ -183,7 +180,7 @@ export default function ContactPage() {
         </div>
       </section>
       <div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 sm:px-8 md:py-14 lg:grid-cols-[1fr_0.42fr] lg:items-start">
-        <QuoteForm key={`${material}:${asksForStockPhotos}`} material={material} asksForStockPhotos={asksForStockPhotos} />
+        {rawMaterial && pending ? <p role="status">Loading material options…</p> : <QuoteForm key={`${material}:${asksForStockPhotos}`} material={material} asksForStockPhotos={asksForStockPhotos} quoteFamilies={quoteFamilies} />}
         <aside className="space-y-5" aria-label="Quotation help">
           <div className="border border-stone-200 bg-[var(--color-surface)] p-6">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-700">Quote desk</p>

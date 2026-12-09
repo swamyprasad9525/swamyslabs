@@ -14,13 +14,21 @@
  *      2025-04-01  →  "2025-26"
  *      2026-04-01  →  "2026-27"
  */
+const indiaDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+export function indiaInvoiceDate(date = new Date()) {
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const parts = Object.fromEntries(indiaDateFormatter.formatToParts(parsed).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 export function getFY(date) {
-  const d = new Date(date);
-  const month = d.getMonth() + 1; // 1-indexed
-  const year = d.getFullYear();
+  const iso = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : indiaInvoiceDate(date);
+  if (!iso) return '';
+  const [year, month] = iso.split('-').map(Number);
   const fyStart = month >= 4 ? year : year - 1;
-  const fyEndShort = String(fyStart + 1).slice(-2); // "26"
-  return `${fyStart}-${fyEndShort}`; // "2025-26"
+  return `${fyStart}-${String(fyStart + 1).slice(-2)}`;
 }
 
 /**

@@ -1,9 +1,10 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAdmin } from '../../context/AdminContext';
 import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
 import InvoicePrint from '../../components/admin/InvoicePrint';
-import { PREMIUM_STONES } from '../../data/stones';
+import { BuyerCatalogProvider, useBuyerCatalog } from '../../context/BuyerCatalogContext';
+import { getFY, indiaInvoiceDate } from '../../../src-server/utils/invoiceHelpers';
 import { INDIAN_GST_STATES, getStateCodeByName } from '../../data/gstStates';
 import { 
   FileText, Plus, Trash2, Eye, Save, X, Sparkles, CheckCircle, 
@@ -13,13 +14,7 @@ import { motion } from 'framer-motion';
 
 // ── Client-side helpers ───────────────────────────────────────────────────────
 
-function getFY(date) {
-  const d = new Date(date);
-  const month = d.getMonth() + 1;
-  const year = d.getFullYear();
-  const fyStart = month >= 4 ? year : year - 1;
-  return `${fyStart}-${String(fyStart + 1).slice(-2)}`;
-}
+
 
 function deriveTaxType(buyerStateCode, sellerStateCode = '37') {
   return String(buyerStateCode) === String(sellerStateCode) ? 'CGST_SGST' : 'IGST';
@@ -48,7 +43,7 @@ function amountInWords(amount) {
 
 // ── Default state ─────────────────────────────────────────────────────────────
 
-const today = new Date().toISOString().split('T')[0];
+const today = indiaInvoiceDate();
 
 const defaultItem = () => ({
   productName: '',
@@ -131,12 +126,21 @@ const defaultForm = {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function InvoiceFormPage() {
+  return <BuyerCatalogProvider><DomesticInvoiceEditor /></BuyerCatalogProvider>;
+}
+
+function DomesticInvoiceEditor() {
+  const { items: availableProducts, pending: catalogLoading } = useBuyerCatalog();
   const { authFetch, logout } = useAdmin();
   const navigate = useNavigate();
 
-  const [form, setForm] = useState(defaultForm);
+  const [form, setForm] = useState(() => {
+    const now = indiaInvoiceDate();
+    return { ...defaultForm, invoiceDate: now, partB: { ...defaultForm.partB, docNoDate: now } };
+  });
   const [showPreview, setShowPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState('');
 
   // ── Computations ──────────────────────────────────────────────────────────
@@ -210,17 +214,19 @@ export default function InvoiceFormPage() {
   const prefillItem = (idx, stone) => {
     setItem(idx, 'productName', stone.name);
     setItem(idx, 'description', stone.name);
-    setItem(idx, 'rate', stone.pricePerSqFt);
-    setItem(idx, 'hsnCode', '68029900');
-    setItem(idx, 'unit', 'Sqft');
+    // Catalog names are helpful; tax classification, currency and prices are not inferred.
+    setItem(idx, 'rate', '');
+    setItem(idx, 'hsnCode', '');
   };
 
   // ── Validation ────────────────────────────────────────────────────────────
   const validateForm = () => {
     if (!form.invoiceDate) return 'Invoice Date is required.';
-    if (!form.buyer.name) return 'Bill To Buyer Name is required.';
-    if (!form.sameAsbuyer && !form.consignee.name) return 'Ship To Consignee Name is required.';
+    if (!form.buyer.name.trim()) return 'Bill To Buyer Name is required.';
+    if (!form.sameAsbuyer && !form.consignee.name.trim()) return 'Ship To Consignee Name is required.';
     if (form.lineItems.length === 0) return 'At least one line item is required.';
+    if (form.customInvoice && !form.invoiceNumber.trim()) return 'Enter the custom invoice number, or turn off Custom No.';
+    if (form.taxRate === '' || !Number.isFinite(Number(form.taxRate)) || Number(form.taxRate) < 0 || Number(form.taxRate) > 100) return 'Enter a GST rate between 0 and 100.';
     for (let i = 0; i < form.lineItems.length; i++) {
       const it = form.lineItems[i];
       if (!it.description.trim() && !it.productName.trim()) return `Line Item #${i + 1} Description is required.`;
@@ -231,8 +237,9 @@ export default function InvoiceFormPage() {
   };
 
   // ── Submit ────────────────────────────────────────────────────────────────
-  const handleSubmit = useCallback(async (e) => {
+  const handleSubmit = async (e) => {
     if (e) e.preventDefault();
+    if (savingRef.current) return;
 
     const valError = validateForm();
     if (valError) {
@@ -241,11 +248,13 @@ export default function InvoiceFormPage() {
       return;
     }
 
+    savingRef.current = true;
     setSubmitting(true);
     setError('');
     try {
       const payload = {
         ...form,
+        lineItems: form.lineItems.map(item => ({ ...item, description: item.description.trim() || item.productName.trim() })),
         transportMode: `By ${form.partB.mode}`,
         vehicleNumber: form.partB.vehicleNumber,
         placeOfSupply: form.placeOfSupply || 'BETAMCHERLA',
@@ -266,10 +275,12 @@ export default function InvoiceFormPage() {
       navigate(`/admin/invoices/${data.invoice._id}`);
     } catch (err) {
       setError(err.message || 'Failed to save invoice');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
+      savingRef.current = false;
       setSubmitting(false);
     }
-  }, [form, authFetch, logout, navigate]);
+  };
 
   const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -286,15 +297,9 @@ export default function InvoiceFormPage() {
           </button>
           <span className="text-amber-400 text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
             <Eye className="w-4 h-4 text-amber-400" />
-            <span>GST Invoice A4 Paper Preview</span>
+            <span>Draft A4 preview</span>
           </span>
           <div className="flex gap-3">
-            <button
-              onClick={() => window.print()}
-              className="bg-stone-800 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-stone-700 shadow flex items-center gap-1.5 cursor-pointer"
-            >
-              🖨 Print Invoice
-            </button>
             <button
               onClick={handleSubmit}
               disabled={submitting}
@@ -307,13 +312,14 @@ export default function InvoiceFormPage() {
         </div>
 
         {error && (
-          <div className="bg-rose-500/10 text-rose-400 border border-rose-500/20 px-6 py-3 text-xs font-bold text-center">
+          <div role="alert" className="bg-rose-500/10 text-rose-400 border border-rose-500/20 px-6 py-3 text-xs font-bold text-center">
             ⚠️ {error}
           </div>
         )}
 
         <div className="p-8 max-w-5xl mx-auto">
           <div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-10 border border-stone-800">
+            <p className="mb-3 text-center text-sm font-bold">DRAFT PREVIEW · Not issued. Save the invoice before printing.</p>
             <InvoicePrint invoice={previewInvoice} />
           </div>
         </div>
@@ -334,7 +340,8 @@ export default function InvoiceFormPage() {
     <div className="mx-auto w-full max-w-6xl pb-8">
       <div className="space-y-6">
         <WorkspacePageHeading label="Accounting · domestic GST" title="New GST invoice"
-          description="Prepare a domestic tax invoice and record dispatch details. This form does not submit anything to a government portal."
+          description="Prepare an Indian domestic GST invoice and record dispatch details. This is not the export invoice form."
+          actions={<Link className="staff-secondary" to="/admin/export-drafts">Open export invoice drafts</Link>}
           icon={FileText}
         />
         <div className="staff-panel flex flex-wrap gap-x-4 gap-y-2 border px-4 py-3 text-xs font-medium text-stone-700">
@@ -343,6 +350,7 @@ export default function InvoiceFormPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-900">{error}</p>}
 
           {/* ── 1. TRANSACTION DETAILS ────────────────────────────────────────── */}
           <div className={cardClass}>
@@ -603,15 +611,15 @@ export default function InvoiceFormPage() {
                             <input className={`${inputClass} mb-1.5`} value={item.description} onChange={e => setItem(idx, 'description', e.target.value)} placeholder="Description of Goods" required />
                             <select className="w-full text-[10px] p-1.5 border border-stone-300 rounded-lg bg-amber-50/50 text-stone-800 font-semibold cursor-pointer" value="" onChange={e => {
                               if (!e.target.value) return;
-                              const s = PREMIUM_STONES.find(st => st.id === e.target.value);
+                              const s = availableProducts.find(st => st.id === e.target.value);
                               if (s) prefillItem(idx, s);
                             }}>
-                              <option value="">⚡ Quick-fill stone from catalogue...</option>
-                              {PREMIUM_STONES.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                              <option value="">{catalogLoading ? 'Loading products…' : 'Quick-fill product name…'}</option>
+                              {availableProducts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                             </select>
                           </td>
                           <td className="p-2.5 align-top">
-                            <input className={inputClass} value={item.hsnCode} onChange={e => setItem(idx, 'hsnCode', e.target.value)} placeholder="68029900" />
+                            <input className={inputClass} value={item.hsnCode} onChange={e => setItem(idx, 'hsnCode', e.target.value)} placeholder="Verified HSN" />
                           </td>
                           <td className="p-2.5 align-top">
                             <input type="number" step="0.01" className={inputClass} value={item.qty} onChange={e => setItem(idx, 'qty', e.target.value)} placeholder="Qty" required />
@@ -737,12 +745,6 @@ export default function InvoiceFormPage() {
               </div>
             </div>
           </div>
-
-          {error && (
-            <div className="bg-rose-500/10 border border-rose-500/30 text-rose-600 p-4 rounded-2xl text-xs font-bold text-center">
-              ⚠️ {error}
-            </div>
-          )}
 
           {/* ── BOTTOM ACTION BAR ────────────────────────────────────────────── */}
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-stone-950/90 backdrop-blur-xl p-3 px-6 rounded-2xl shadow-2xl border border-stone-800 z-40 flex items-center gap-4 md:left-[calc(50%+8rem)]">

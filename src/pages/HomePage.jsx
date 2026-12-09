@@ -2,10 +2,11 @@ import { ArrowRight, ArrowUpRight, Layers3, Ruler, PackageCheck, FileCheck2 } fr
 import { Link } from 'react-router-dom';
 import SEO from '../components/SEO';
 import SchemaMarkup from '../components/SchemaMarkup';
+import { useBuyerCatalog } from '../context/BuyerCatalogContext';
 import TradeHero from '../components/home/TradeHero';
 import StoneCard from '../components/stones/StoneCard';
 import { Container } from '../components/ui/DesignPrimitives';
-import { featuredBuyerMaterials, buyerQuotePath } from '../lib/buyerCatalog';
+import { buyerQuotePath } from '../lib/buyerCatalog';
 
 const capabilities = [
   [Ruler, 'Cut & shape', 'Discuss slab, paving, cobble and coping formats against your measurements.'],
@@ -19,6 +20,8 @@ const buyerSteps = [
 ];
 
 export default function HomePage() {
+  const { items, pending } = useBuyerCatalog();
+  const featuredBuyerMaterials = items.filter((stone) => stone.featured);
   return (
     <main className="bg-[#f5f5ee] text-[#172c22]">
       <SEO title="Natural Stone for Trade & Projects | Swamy Slabs" description="Indian limestone, stone processing and project supply from Betamcherla. Explore selected stone ranges and request a trade quote with your specifications." canonicalPath="/" />
@@ -37,10 +40,10 @@ export default function HomePage() {
       <section id="materials" aria-labelledby="materials-title" className="py-16 sm:py-24">
         <Container size="wide">
           <div className="mb-9 flex flex-wrap items-end justify-between gap-4">
-            <div><p className="type-eyebrow text-[#426854]">Selected materials</p><h2 id="materials-title" className="type-display-md mt-3">Find stone for your project.</h2><p className="mt-3 max-w-xl text-stone-600">Browse four featured materials or explore the full catalog by stone, finish or application.</p></div>
+            <div><p className="type-eyebrow text-[#426854]">Selected materials</p><h2 id="materials-title" className="type-display-md mt-3">Find stone for your project.</h2><p className="mt-3 max-w-xl text-stone-600">Browse featured materials or explore the full catalog by stone, finish or application.</p></div>
             <Link to="/stones" className="buyer-action buyer-action-dark">Browse the full catalog <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{featuredBuyerMaterials.map(stone => <StoneCard key={stone.slug} stone={stone} headingLevel={3} />)}</div>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{pending && <p role="status">Loading materials…</p>}{featuredBuyerMaterials.map(stone => <StoneCard key={stone.slug} stone={stone} headingLevel={3} />)}</div>
         </Container>
       </section>
 
