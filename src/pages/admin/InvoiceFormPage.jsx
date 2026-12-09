@@ -1,782 +1,385 @@
-import React, { useState, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Building2, Check, ChevronDown, Eye, FilePlus2, Layers3, Plus, ReceiptText, Save, ShieldCheck, Trash2, Truck, WalletCards } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import useInvoiceSeller from '../../context/useInvoiceSeller';
-import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
 import InvoicePrint from '../../components/admin/InvoicePrint';
 import { BuyerCatalogProvider, useBuyerCatalog } from '../../context/BuyerCatalogContext';
-import { getFY, indiaInvoiceDate } from '../../../src-server/utils/invoiceHelpers';
+import { amountInWords, computeTotals, deriveTaxType, getFY } from '../../../src-server/utils/invoiceHelpers';
 import { INDIAN_GST_STATES, getStateCodeByName } from '../../data/gstStates';
-import { 
-  FileText, Plus, Trash2, Eye, Save, X, Sparkles, CheckCircle, 
-  Truck, Building, MapPin, Calculator
-} from 'lucide-react';
-import { motion } from 'framer-motion';
+import { firstGstError, GST_STUDIO_STEPS, gstInvoicePayload, gstItem, initialGstForm } from './gstStudioData';
+import './gstStudio.css';
 
-// ── Client-side helpers ───────────────────────────────────────────────────────
+const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+const moneyText = value => money.format(Number.isFinite(value) ? value : 0);
+const domesticList = '/admin/invoices';
+const stepIcons = [Building2, Layers3, ReceiptText];
 
-
-
-function deriveTaxType(buyerStateCode, sellerStateCode) {
-  return String(buyerStateCode) === String(sellerStateCode) ? 'CGST_SGST' : 'IGST';
+function Field({ label, id, hint, children, className = '' }) {
+  return <div className={'gst-studio__field ' + className}>
+    <label htmlFor={id}>{label}</label>
+    {children}
+    {hint && <small id={id + '-hint'}>{hint}</small>}
+  </div>;
 }
 
-const ones = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'];
-const tens = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
-function belowHundred(n) { return n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : ''); }
-function belowThousand(n) { return n < 100 ? belowHundred(n) : ones[Math.floor(n / 100)] + ' HUNDRED' + (n % 100 ? ' ' + belowHundred(n % 100) : ''); }
-function intToWords(n) {
-  if (n === 0) return 'ZERO';
-  let r = '';
-  if (n >= 1e7) { r += intToWords(Math.floor(n / 1e7)) + ' CRORE '; n %= 1e7; }
-  if (n >= 100000) { r += intToWords(Math.floor(n / 1e5)) + ' LAKH '; n %= 1e5; }
-  if (n >= 1000) { r += belowThousand(Math.floor(n / 1e3)) + ' THOUSAND '; n %= 1e3; }
-  if (n > 0) { r += belowThousand(n); }
-  return r.trim();
-}
-function amountInWords(amount) {
-  const rupees = Math.floor(amount);
-  const paise = Math.round((amount - rupees) * 100);
-  let w = intToWords(rupees) + ' RUPEES';
-  if (paise > 0) w += ' AND ' + intToWords(paise) + ' PAISE';
-  return w + ' ONLY';
+function Input({ id, label, value, onChange, className, hint, ...props }) {
+  return <Field id={id} label={label} className={className} hint={hint}>
+    <input id={id} className="staff-field gst-studio__input" value={value} onChange={e => onChange(e.target.value)} aria-describedby={hint ? id + '-hint' : undefined} {...props} />
+  </Field>;
 }
 
-// ── Default state ─────────────────────────────────────────────────────────────
+function Select({ id, label, value, onChange, options, hint, className }) {
+  return <Field id={id} label={label} className={className} hint={hint}>
+    <select id={id} className="staff-field gst-studio__input" value={value} onChange={e => onChange(e.target.value)} aria-describedby={hint ? id + '-hint' : undefined}>
+      {options.map(o => typeof o === 'string' ? <option key={o}>{o}</option> : <option key={o.code} value={o.name}>{o.name} ({o.code})</option>)}
+    </select>
+  </Field>;
+}
 
-const today = indiaInvoiceDate();
+function Textarea({ id, label, value, onChange, maxLength, className, placeholder }) {
+  return <Field id={id} label={label} className={className}>
+    <textarea className="staff-field gst-studio__input" id={id} rows={3} maxLength={maxLength} value={value}
+      onChange={e => onChange(e.target.value)} placeholder={placeholder} />
+  </Field>;
+}
 
-const defaultItem = () => ({
-  productName: '',
-  description: '',
-  hsnCode: '68029900',
-  qty: '',
-  unit: 'Sqm',
-  rate: '',
-  amount: 0,
-});
+function Disclosure({ title, detail, children }) {
+  return <details className="gst-studio__disclosure">
+    <summary><span><strong>{title}</strong><small>{detail}</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
+    <div>{children}</div>
+  </details>;
+}
 
-const defaultForm = {
-  // Transaction Details
-  docType: 'Tax Invoice',
-  invoiceNumber: '',
-  customInvoice: false,
-  invoiceDate: today,
-  transactionType: 'Regular',
-  copyType: 'ORIGINAL FOR RECIPIENT',
-  poNumber: '',
-  placeOfSupply: 'BETAMCHERLA',
+function LiveTotals({ totals, taxRate, taxType, lines }) {
+  const label = !taxType ? 'GST' : taxType === 'IGST' ? 'IGST' : 'CGST + SGST';
+  return <aside className="gst-studio__totals" aria-labelledby="gst-totals-heading">
+    <span className="gst-studio__totals-icon"><WalletCards size={20} aria-hidden="true" /></span>
+    <p className="gst-studio__eyebrow">Live estimate</p>
+    <h2 id="gst-totals-heading" className="staff-display">Invoice total</h2>
+    <p className="gst-studio__total-amount" aria-live="polite">{moneyText(totals.grandTotal)}</p>
+    <dl>
+      <div><dt>Taxable value</dt><dd>{moneyText(totals.taxableValue)}</dd></div>
+      <div><dt>{label}{taxRate !== '' ? ' · ' + taxRate + '%' : ''}</dt><dd>{moneyText(totals.taxAmount)}</dd></div>
+      <div><dt>Item lines</dt><dd>{lines}</dd></div>
+    </dl>
+    <p className="gst-studio__totals-note"><ShieldCheck size={15} aria-hidden="true" /> No invoice number is assigned until you save.</p>
+  </aside>;
+}
 
-  // Bill From & Dispatch From
-  dispatchFrom: {
-    address1: '31 KURNOOL ROAD',
-    address2: 'BUGGANAPALLIBETAMCHE',
-    place: 'Kurnool',
-    pincode: '518599',
-    state: 'ANDHRA PRADESH',
-  },
-
-  // Bill To & Ship To
-  buyer: {
-    name: '',
-    gstin: '',
-    address: '',
-    state: 'ANDHRA PRADESH',
-    stateCode: '37',
-  },
-  sameAsbuyer: true,
-  consignee: {
-    name: '',
-    gstin: '',
-    address: '',
-    place: '',
-    pincode: '',
-    state: 'ANDHRA PRADESH',
-    stateCode: '37',
-  },
-
-  // Item details
-  lineItems: [defaultItem()],
-  packing: {
-    totalCrates: '1',
-    piecesPerCrate: '100',
-  },
-  taxRate: 18,
-
-  // PART-B
-  partB: {
-    mode: 'Road',
-    vehicleType: 'Regular',
-    vehicleNumber: '',
-    docNoDate: today,
-  },
-
-  notes: '',
-};
-
-// ── Component ─────────────────────────────────────────────────────────────────
+function StudioSteps({ step, farthest, go }) {
+  return <nav aria-label="GST invoice progress" className="gst-studio__steps">
+    <ol>
+      {GST_STUDIO_STEPS.map((label, index) => {
+        const Icon = stepIcons[index];
+        return <li key={label}>
+          <button className="gst-studio__step" type="button" onClick={() => go(index)} disabled={index > farthest}
+            aria-current={index === step ? 'step' : undefined} data-complete={index < step ? 'true' : undefined}>
+            <span className="gst-studio__step-icon">{index < step ? <Check size={17} aria-hidden="true" /> : <Icon size={17} aria-hidden="true" />}</span>
+            <span><span className="gst-studio__step-number">Step {index + 1}</span><strong>{label}</strong></span>
+          </button>
+        </li>;
+      })}
+    </ol>
+  </nav>;
+}
 
 export default function InvoiceFormPage() {
   return <BuyerCatalogProvider><DomesticInvoiceEditor /></BuyerCatalogProvider>;
 }
 
 function DomesticInvoiceEditor() {
-  const { items: availableProducts, pending: catalogLoading } = useBuyerCatalog();
+  const { items: products, pending: catalogLoading } = useBuyerCatalog();
   const { authFetch, logout } = useAdmin();
   const navigate = useNavigate();
   const { seller, failed: sellerFailed, retry: retrySeller } = useInvoiceSeller();
-  const sellerState = INDIAN_GST_STATES.find(state => state.code === seller?.stateCode)?.name;
-
-  const [form, setForm] = useState(() => {
-    const now = indiaInvoiceDate();
-    return { ...defaultForm, invoiceDate: now, partB: { ...defaultForm.partB, docNoDate: now } };
-  });
-  const [showPreview, setShowPreview] = useState(false);
+  const [form, setForm] = useState(initialGstForm);
+  const [step, setStep] = useState(0);
+  const [farthest, setFarthest] = useState(0);
+  const [preview, setPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const savingRef = useRef(false);
+  const [edited, setEdited] = useState(false);
   const [error, setError] = useState('');
+  const nextItem = useRef(1);
+  const saving = useRef(false);
+  const saved = useRef(false);
 
-  // ── Computations ──────────────────────────────────────────────────────────
-  const computedItems = form.lineItems.map(it => {
-    const amt = Math.round(Number(it.qty || 0) * Number(it.rate || 0) * 100) / 100;
-    return { ...it, amount: amt };
-  });
+  useEffect(() => {
+    if (!edited) return undefined;
+    const warn = event => {
+      if (saved.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [edited]);
 
-  const taxableValue = computedItems.reduce((s, i) => s + i.amount, 0);
-  const taxType = seller ? deriveTaxType(form.buyer.stateCode, seller.stateCode) : '';
-  const taxAmount = Math.round(taxableValue * (Number(form.taxRate) / 100) * 100) / 100;
-  const grandTotal = Math.round((taxableValue + taxAmount) * 100) / 100;
   const fy = getFY(form.invoiceDate);
-
+  const taxType = seller ? deriveTaxType(form.buyer.stateCode, seller.stateCode) : '';
+  const totals = computeTotals(form.lineItems, form.taxRate);
+  const payload = gstInvoicePayload(form);
   const previewInvoice = {
-    invoiceNumber: form.customInvoice && form.invoiceNumber ? form.invoiceNumber : `(auto — ${fy})`,
-    invoiceDate: form.invoiceDate,
-    copyType: form.copyType,
-    poNumber: form.poNumber,
-    transportMode: `By ${form.partB.mode}`,
-    vehicleNumber: form.partB.vehicleNumber,
-    placeOfSupply: form.placeOfSupply || 'BETAMCHERLA',
-    seller,
-    buyer: form.buyer,
-    consignee: form.sameAsbuyer ? { ...form.buyer } : form.consignee,
-    lineItems: computedItems,
-    packing: form.packing,
-    taxableValue,
-    taxType,
-    taxRate: form.taxRate,
-    taxAmount,
-    grandTotal,
-    amountInWords: grandTotal > 0 ? amountInWords(grandTotal) : '',
+    ...payload, ...totals, invoiceNumber: payload.invoiceNumber, seller, taxType,
+    amountInWords: totals.grandTotal > 0 ? amountInWords(totals.grandTotal) : '',
   };
 
-  // ── Handlers ──────────────────────────────────────────────────────────────
-  const setField = (key, val) => setForm(f => ({ ...f, [key]: val }));
-  
-  const setBuyerState = (stateName) => {
-    const code = getStateCodeByName(stateName);
-    setForm(f => ({
-      ...f,
-      buyer: { ...f.buyer, state: stateName, stateCode: code },
-      consignee: f.sameAsbuyer ? { ...f.consignee, state: stateName, stateCode: code } : f.consignee,
+  function update(updater) {
+    setForm(updater);
+    setEdited(true);
+    setError('');
+  }
+  const set = (name, value) => update(f => ({ ...f, [name]: value }));
+  const sub = (group, name, value) => update(f => ({ ...f, [group]: { ...f[group], [name]: value } }));
+  const setPartyState = (group, state) => update(f => ({ ...f, [group]: { ...f[group], state, stateCode: getStateCodeByName(state) } }));
+  const patchItem = (key, changes) => update(f => ({ ...f, lineItems: f.lineItems.map(i => i.key === key ? { ...i, ...changes } : i) }));
+
+  function focus(id) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const element = document.getElementById(id);
+      if (!element) return;
+      if (element.closest('details')) element.closest('details').open = true;
+      element.focus();
     }));
-  };
-
-  const setConsigneeState = (stateName) => {
-    const code = getStateCodeByName(stateName);
-    setForm(f => ({
-      ...f,
-      consignee: { ...f.consignee, state: stateName, stateCode: code },
-    }));
-  };
-
-  const setBuyer = (key, val) => setForm(f => ({ ...f, buyer: { ...f.buyer, [key]: val } }));
-  const setConsignee = (key, val) => setForm(f => ({ ...f, consignee: { ...f.consignee, [key]: val } }));
-  const setDispatch = (key, val) => setForm(f => ({ ...f, dispatchFrom: { ...f.dispatchFrom, [key]: val } }));
-  const setPartB = (key, val) => setForm(f => ({ ...f, partB: { ...f.partB, [key]: val } }));
-  const setPacking = (key, val) => setForm(f => ({ ...f, packing: { ...f.packing, [key]: val } }));
-
-  const setItem = (idx, key, val) => setForm(f => {
-    const items = [...f.lineItems];
-    items[idx] = { ...items[idx], [key]: val };
-    return { ...f, lineItems: items };
-  });
-
-  const addItem = () => setForm(f => ({ ...f, lineItems: [...f.lineItems, defaultItem()] }));
-  const removeItem = (idx) => setForm(f => ({ ...f, lineItems: f.lineItems.filter((_, i) => i !== idx) }));
-
-  const prefillItem = (idx, stone) => {
-    setItem(idx, 'productName', stone.name);
-    setItem(idx, 'description', stone.name);
-    // Catalog names are helpful; tax classification, currency and prices are not inferred.
-    setItem(idx, 'rate', '');
-    setItem(idx, 'hsnCode', '');
-  };
-
-  // ── Validation ────────────────────────────────────────────────────────────
-  const validateForm = () => {
-    if (!seller) return 'The company billing details are unavailable. Load them before saving or previewing.';
-    if (!form.invoiceDate) return 'Invoice Date is required.';
-    if (!form.buyer.name.trim()) return 'Bill To Buyer Name is required.';
-    if (!form.sameAsbuyer && !form.consignee.name.trim()) return 'Ship To Consignee Name is required.';
-    if (form.lineItems.length === 0) return 'At least one line item is required.';
-    if (form.customInvoice && !form.invoiceNumber.trim()) return 'Enter the custom invoice number, or turn off Custom No.';
-    if (form.taxRate === '' || !Number.isFinite(Number(form.taxRate)) || Number(form.taxRate) < 0 || Number(form.taxRate) > 100) return 'Enter a GST rate between 0 and 100.';
-    for (let i = 0; i < form.lineItems.length; i++) {
-      const it = form.lineItems[i];
-      if (!it.description.trim() && !it.productName.trim()) return `Line Item #${i + 1} Description is required.`;
-      if (!it.qty || Number(it.qty) <= 0) return `Line Item #${i + 1} Qty must be greater than 0.`;
-      if (!it.rate || Number(it.rate) <= 0) return `Line Item #${i + 1} Rate must be greater than 0.`;
+  }
+  function go(target) {
+    if (target === step || target > farthest) return;
+    if (target > step) {
+      const problem = firstGstError(form, seller, target - 1);
+      if (problem) {
+        setError(problem.message);
+        setStep(problem.step);
+        focus(problem.field);
+        return;
+      }
     }
-    return null;
-  };
+    setStep(target); setError('');
+    focus('gst-step-heading');
+  }
 
-  // ── Submit ────────────────────────────────────────────────────────────────
-  const handleSubmit = async (e) => {
-    if (e) e.preventDefault();
-    if (savingRef.current) return;
+  function addLine() {
+    const key = nextItem.current++;
+    update(f => ({ ...f, lineItems: [...f.lineItems, gstItem(key)] }));
+    focus('gst-item-' + key + '-description');
+  }
 
-    const valError = validateForm();
-    if (valError) {
-      setError(valError);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  function removeLine(key) {
+    const at = form.lineItems.findIndex(i => i.key === key);
+    const next = form.lineItems[at + 1] || form.lineItems[at - 1];
+    if (!next) return;
+    update(f => ({ ...f, lineItems: f.lineItems.filter(i => i.key !== key) }));
+    focus('gst-item-' + next.key + '-description');
+  }
+
+  function next(event) {
+    event.preventDefault();
+    const problem = firstGstError(form, seller, step);
+    if (problem) {
+      setError(problem.message);
+      setStep(problem.step);
+      focus(problem.field);
       return;
     }
+    if (step < 2) {
+      setStep(step + 1);
+      setFarthest(current => Math.max(current, step + 1));
+      focus('gst-step-heading');
+    } else {
+      setPreview(true);
+      focus('gst-preview-heading');
+    }
+  }
 
-    savingRef.current = true;
+  function returnToReview() {
+    setPreview(false); setError('');
+    focus('gst-step-heading');
+  }
+
+  async function save() {
+    if (saving.current || !preview) return;
+    const problem = firstGstError(form, seller);
+    if (problem) {
+      setPreview(false); setStep(problem.step); setError(problem.message); focus(problem.field);
+      return;
+    }
+    saving.current = true;
     setSubmitting(true);
     setError('');
     try {
-      const payload = {
-        ...form,
-        lineItems: form.lineItems.map(item => ({ ...item, description: item.description.trim() || item.productName.trim() })),
-        transportMode: `By ${form.partB.mode}`,
-        vehicleNumber: form.partB.vehicleNumber,
-        placeOfSupply: form.placeOfSupply || 'BETAMCHERLA',
-        consignee: form.sameAsbuyer ? { ...form.buyer } : form.consignee,
-        invoiceNumber: form.customInvoice && form.invoiceNumber.trim() ? form.invoiceNumber.trim() : '',
-      };
-      delete payload.customInvoice;
-      delete payload.sameAsbuyer;
-
-      const res = await authFetch('/api/invoices', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-
-      if (res.status === 401) { logout(); return; }
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Save failed');
-      navigate(`/admin/invoices/${data.invoice._id}`);
+      const response = await authFetch('/api/invoices', { method: 'POST', body: JSON.stringify(payload) });
+      if (response.status === 401) { logout(); return; }
+      const data = await response.json();
+      if (!response.ok || !data.invoice?._id) throw new Error(data.error || 'The invoice could not be saved.');
+      saved.current = true;
+      navigate(domesticList + '/' + data.invoice._id);
     } catch (err) {
-      setError(err.message || 'Failed to save invoice');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setError(err.message || 'The invoice could not be saved.');
+      focus('gst-preview-heading');
     } finally {
-      savingRef.current = false;
+      saving.current = false;
       setSubmitting(false);
     }
-  };
-
-  const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  // ── Render Preview ────────────────────────────────────────────────────────
-  if (showPreview) {
-    return (
-      <div className="gst-print-page min-h-screen bg-stone-900 font-sans">
-        <div className="no-print bg-stone-950 px-6 py-4 flex items-center justify-between border-b border-stone-800 sticky top-0 z-50 shadow-xl">
-          <button
-            onClick={() => setShowPreview(false)}
-            className="bg-stone-800 text-stone-200 hover:text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-          >
-            ← Return to Editor
-          </button>
-          <span className="text-amber-400 text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
-            <Eye className="w-4 h-4 text-amber-400" />
-            <span>Draft A4 preview</span>
-          </span>
-          <div className="flex gap-3">
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="bg-amber-400 text-stone-950 px-5 py-2 rounded-xl text-xs font-black hover:bg-amber-300 shadow flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Save className="w-4 h-4 text-stone-950" />
-              <span>{submitting ? 'Saving…' : 'Save Invoice'}</span>
-            </button>
-          </div>
-        </div>
-
-        {error && (
-          <div role="alert" className="no-print bg-rose-500/10 text-rose-400 border border-rose-500/20 px-6 py-3 text-xs font-bold text-center">
-            ⚠️ {error}
-          </div>
-        )}
-
-        <div className="gst-document-spacing px-2 py-5 sm:p-8 max-w-5xl mx-auto">
-          <div className="staff-document-frame staff-scroll overflow-x-auto bg-white rounded-2xl shadow-2xl p-2 sm:p-10 border border-stone-800" role="region" aria-label="GST invoice draft preview" tabIndex={0}>
-            <p className="no-print mb-3 text-center text-sm font-bold">DRAFT PREVIEW · Not issued. Save the invoice before printing.</p>
-            <InvoicePrint invoice={previewInvoice} draft />
-          </div>
-        </div>
-      </div>
-    );
   }
 
-  // ── Styling Tokens ────────────────────────────────────────────────────────
-  const cardClass = "staff-panel overflow-hidden border border-stone-200";
-  const boxHeaderClass = "flex flex-wrap items-center justify-between gap-2 border-b border-[#e4ded2] bg-[#f2eee4] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#2d382d] sm:px-5";
-  const boxBodyClass = "p-5 text-xs space-y-4";
-  const labelClass = "text-[11px] font-bold text-stone-600 flex items-center gap-1 uppercase tracking-wider mb-1.5";
-  const inputClass = "staff-field w-full px-3.5 py-2 border border-stone-300 rounded-xl text-xs focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none bg-white text-stone-900 transition-all font-medium";
-  const redDot = <span className="text-rose-500 font-bold ml-0.5">●</span>;
-  const greenDot = <span className="text-emerald-500 font-bold ml-0.5">●</span>;
+  function confirmLeave(event) {
+    if (edited && !window.confirm('Leave this form? Unsaved invoice details will be lost.')) event.preventDefault();
+  }
 
-  return (
-    <div className="mx-auto w-full max-w-6xl pb-8">
-      <div className="space-y-6">
-        <WorkspacePageHeading label="Accounting · domestic GST" title="New GST invoice"
-          description="Prepare an Indian domestic GST invoice and record dispatch details. This is not the export invoice form."
-          actions={<Link className="staff-secondary" to="/admin/export-drafts">Open export invoice drafts</Link>}
-          icon={FileText}
-        />
-        <div className="staff-panel flex flex-wrap gap-x-4 gap-y-2 border px-4 py-3 text-xs font-medium text-stone-700">
-          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-rose-600" /> E-Way Bill fields</span>
-          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-emerald-600" /> GSTR-1 fields</span>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-900">{error}</p>}
-
-          {/* ── 1. TRANSACTION DETAILS ────────────────────────────────────────── */}
-          <div className={cardClass}>
-            <div className={boxHeaderClass}>
-              <span className="flex items-center gap-2">
-                <Calculator className="w-4 h-4 text-amber-400" />
-                <span>1. Transaction & Document Details</span>
-              </span>
-              <span className="text-[10px] text-amber-400 font-bold uppercase tracking-widest bg-stone-900 px-2.5 py-1 rounded-md">
-                Section A
-              </span>
-            </div>
-
-            <div className={boxBodyClass}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                
-                {/* Document Type */}
-                <div>
-                  <label className={labelClass}>Document Type {redDot}</label>
-                  <select className={inputClass} value={form.docType} onChange={e => setField('docType', e.target.value)}>
-                    <option>Tax Invoice</option>
-                    <option>Bill of Supply</option>
-                    <option>Delivery Challan</option>
-                  </select>
-                </div>
-
-                {/* Document No */}
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className={labelClass.replace('mb-1.5', '')}>Document No</label>
-                    <label className="text-[10px] font-bold text-amber-600 flex items-center gap-1 cursor-pointer">
-                      <input type="checkbox" checked={form.customInvoice} onChange={e => setField('customInvoice', e.target.checked)} className="accent-amber-500 rounded" />
-                      Custom No
-                    </label>
-                  </div>
-                  {form.customInvoice ? (
-                    <input className={inputClass} value={form.invoiceNumber} onChange={e => setField('invoiceNumber', e.target.value)} placeholder={`e.g. 16/${fy}`} />
-                  ) : (
-                    <input className={`${inputClass} bg-stone-100 text-stone-500 font-bold cursor-not-allowed`} value={`Auto — ${fy}`} readOnly />
-                  )}
-                </div>
-
-                {/* Document Date */}
-                <div>
-                  <label className={labelClass}>Document Date {redDot}</label>
-                  <input type="date" className={inputClass} value={form.invoiceDate} onChange={e => setField('invoiceDate', e.target.value)} required />
-                </div>
-
-                {/* Transaction Type */}
-                <div>
-                  <label className={labelClass}>Transaction Type {redDot}</label>
-                  <select className={inputClass} value={form.transactionType} onChange={e => setField('transactionType', e.target.value)}>
-                    <option>Regular</option>
-                    <option>Bill to - Ship to</option>
-                    <option>Bill from - Dispatch from</option>
-                    <option>Combination of 2 & 3</option>
-                  </select>
-                </div>
-
-              </div>
-            </div>
-          </div>
-
-          {/* ── 2. BILL FROM & DISPATCH FROM ──────────────────────────────────── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
-            {/* Bill From */}
-            <div className={cardClass}>
-              <div className={boxHeaderClass}>
-                <span className="flex items-center gap-2">
-                  <Building className="w-4 h-4 text-amber-400" />
-                  <span>2. Bill From (Supplier)</span>
-                </span>
-              </div>
-              <div className={boxBodyClass}>
-                {!seller && (sellerFailed ? (
-                  <p className="text-sm" role="alert">Could not load company billing details. <button type="button" className="underline" onClick={retrySeller}>Retry</button></p>
-                ) : <p className="text-sm" role="status">Loading company billing details…</p>)}
-                <div>
-                  <label className={labelClass}>Company Name</label>
-                  <input className={`${inputClass} bg-stone-100 font-bold text-stone-900`} value={seller?.name || ''} readOnly />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelClass}>GSTIN {redDot}</label>
-                    <input className={`${inputClass} bg-stone-100 font-bold text-stone-900`} value={seller?.gstin || ''} readOnly />
-                  </div>
-                  <div>
-                    <label className={labelClass}>State & Code {redDot}</label>
-                    <input className={`${inputClass} bg-stone-100 font-bold text-stone-900`} value={seller ? `${sellerState || ''} (${seller.stateCode})` : ''} readOnly />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Dispatch From */}
-            <div className={cardClass}>
-              <div className={boxHeaderClass}>
-                <span className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-amber-400" />
-                  <span>3. Dispatch From</span>
-                </span>
-              </div>
-              <div className={boxBodyClass}>
-                <div>
-                  <label className={labelClass}>Dispatch Address</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input className={inputClass} value={form.dispatchFrom.address1} onChange={e => setDispatch('address1', e.target.value)} placeholder="Address line 1" />
-                    <input className={inputClass} value={form.dispatchFrom.address2} onChange={e => setDispatch('address2', e.target.value)} placeholder="Address line 2" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelClass}>Dispatch Place</label>
-                    <input className={inputClass} value={form.dispatchFrom.place} onChange={e => setDispatch('place', e.target.value)} placeholder="Kurnool" />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Pincode {redDot}</label>
-                    <input className={inputClass} value={form.dispatchFrom.pincode} onChange={e => setDispatch('pincode', e.target.value)} placeholder="518599" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          {/* ── 3. BILL TO & SHIP TO ─────────────────────────────────────────── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
-            {/* Bill To */}
-            <div className={cardClass}>
-              <div className={boxHeaderClass}>
-                <span className="flex items-center gap-2">
-                  <Building className="w-4 h-4 text-amber-400" />
-                  <span>4. Bill To (Buyer)</span>
-                </span>
-              </div>
-              <div className={boxBodyClass}>
-                <div>
-                  <label className={labelClass}>Company / Buyer Name {redDot}</label>
-                  <input className={inputClass} value={form.buyer.name} onChange={e => setBuyer('name', e.target.value)} placeholder="e.g. GLOBAL IMPEX PRIVATE LIMITED" required />
-                </div>
-                <div>
-                  <label className={labelClass}>GSTIN {redDot}</label>
-                  <input className={inputClass} value={form.buyer.gstin} onChange={e => setBuyer('gstin', e.target.value)} placeholder="e.g. 23AADCG1954B1Z6" />
-                </div>
-                
-                {/* State dropdown */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelClass}>State {redDot}</label>
-                    <select
-                      className={inputClass}
-                      value={form.buyer.state}
-                      onChange={e => setBuyerState(e.target.value)}
-                    >
-                      {INDIAN_GST_STATES.map(s => (
-                        <option key={s.code} value={s.name}>{s.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className={labelClass}>State Code {redDot}</label>
-                    <input className={`${inputClass} bg-stone-100 font-bold`} value={form.buyer.stateCode} readOnly />
-                  </div>
-                </div>
-
-                <div>
-                  <label className={labelClass}>Address</label>
-                  <input className={inputClass} value={form.buyer.address} onChange={e => setBuyer('address', e.target.value)} placeholder="Full postal address" />
-                </div>
-              </div>
-            </div>
-
-            {/* Ship To */}
-            <div className={cardClass}>
-              <div className={boxHeaderClass}>
-                <span className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-amber-400" />
-                  <span>5. Ship To (Consignee)</span>
-                </span>
-                <label className="text-[10px] font-bold normal-case flex items-center gap-1.5 cursor-pointer bg-stone-800 px-2.5 py-1 rounded-lg border border-stone-700 hover:bg-stone-700 transition">
-                  <input type="checkbox" checked={form.sameAsbuyer} onChange={e => setField('sameAsbuyer', e.target.checked)} className="accent-amber-400 rounded" />
-                  <span>Same as Bill To</span>
-                </label>
-              </div>
-              
-              <div className={boxBodyClass}>
-                {!form.sameAsbuyer ? (
-                  <>
-                    <div>
-                      <label className={labelClass}>Consignee Name</label>
-                      <input className={inputClass} value={form.consignee.name} onChange={e => setConsignee('name', e.target.value)} placeholder="e.g. ICBC, MANALI" />
-                    </div>
-                    <div>
-                      <label className={labelClass}>Address</label>
-                      <input className={inputClass} value={form.consignee.address} onChange={e => setConsignee('address', e.target.value)} placeholder="Consignee Address" />
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <div>
-                        <label className={labelClass}>Place</label>
-                        <input className={inputClass} value={form.consignee.place} onChange={e => setConsignee('place', e.target.value)} placeholder="Place" />
-                      </div>
-                      <div>
-                        <label className={labelClass}>State</label>
-                        <select className={inputClass} value={form.consignee.state} onChange={e => setConsigneeState(e.target.value)}>
-                          {INDIAN_GST_STATES.map(s => (
-                            <option key={s.code} value={s.name}>{s.name}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className={labelClass}>Code</label>
-                        <input className={`${inputClass} bg-stone-100 font-bold`} value={form.consignee.stateCode} readOnly />
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="text-center py-10 space-y-2">
-                    <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto" />
-                    <div className="text-xs font-bold text-stone-700">Consignee mirrors Buyer details</div>
-                    <p className="text-[11px] text-stone-400 max-w-xs mx-auto">
-                      All shipping address fields will be automatically copied from the Buyer profile above.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-          </div>
-
-          {/* ── 4. ITEM DETAILS ──────────────────────────────────────────────── */}
-          <div className={cardClass}>
-            <div className={boxHeaderClass}>
-              <span className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-amber-400" />
-                <span>6. Line Items & Products</span>
-              </span>
-            </div>
-
-            <div className="p-5 space-y-5">
-              <div className="staff-scroll overflow-x-auto rounded-xl border border-stone-200" role="region" aria-label="Invoice line items" tabIndex={0}>
-                <table className="staff-table min-w-[850px] w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="bg-stone-900 text-white font-bold border-b border-stone-800">
-                      <th className="p-3 min-w-[220px]">Product Name / Description</th>
-                      <th className="p-3 w-28">HSN {redDot}</th>
-                      <th className="p-3 w-24">Quantity</th>
-                      <th className="p-3 w-24">Unit</th>
-                      <th className="p-3 w-32 text-right">Taxable Rate (₹) {redDot}</th>
-                      <th className="p-3 w-36 text-right">Amount (₹)</th>
-                      <th className="p-3 w-12 text-center"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100">
-                    {form.lineItems.map((item, idx) => {
-                      const amt = Math.round(Number(item.qty || 0) * Number(item.rate || 0) * 100) / 100;
-                      return (
-                        <tr key={idx} className="hover:bg-stone-50/80 transition">
-                          <td className="p-2.5">
-                            <input className={`${inputClass} mb-1.5`} value={item.description} onChange={e => setItem(idx, 'description', e.target.value)} placeholder="Description of Goods" required />
-                            <select className="w-full text-[10px] p-1.5 border border-stone-300 rounded-lg bg-amber-50/50 text-stone-800 font-semibold cursor-pointer" value="" onChange={e => {
-                              if (!e.target.value) return;
-                              const s = availableProducts.find(st => st.id === e.target.value);
-                              if (s) prefillItem(idx, s);
-                            }}>
-                              <option value="">{catalogLoading ? 'Loading products…' : 'Quick-fill product name…'}</option>
-                              {availableProducts.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </select>
-                          </td>
-                          <td className="p-2.5 align-top">
-                            <input className={inputClass} value={item.hsnCode} onChange={e => setItem(idx, 'hsnCode', e.target.value)} placeholder="Verified HSN" />
-                          </td>
-                          <td className="p-2.5 align-top">
-                            <input type="number" step="0.01" className={inputClass} value={item.qty} onChange={e => setItem(idx, 'qty', e.target.value)} placeholder="Qty" required />
-                          </td>
-                          <td className="p-2.5 align-top">
-                            <input className={inputClass} value={item.unit} onChange={e => setItem(idx, 'unit', e.target.value)} />
-                          </td>
-                          <td className="p-2.5 align-top">
-                            <input type="number" step="0.01" className={inputClass} value={item.rate} onChange={e => setItem(idx, 'rate', e.target.value)} placeholder="Rate" required />
-                          </td>
-                          <td className="p-2.5 align-top text-right font-black text-stone-900 text-sm pt-4 font-mono">
-                            ₹{fmt(amt)}
-                          </td>
-                          <td className="p-2.5 align-top text-center pt-3">
-                            {form.lineItems.length > 1 && (
-                              <button type="button" onClick={() => removeItem(idx)} className="text-stone-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer" title="Delete row">
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="flex flex-wrap justify-between items-center gap-4">
-                <button type="button" onClick={addItem} className="bg-stone-900 hover:bg-stone-800 text-amber-400 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer active:scale-95">
-                  <Plus className="w-4 h-4" />
-                  <span>Add Line Item</span>
-                </button>
-
-                {/* Packing Info */}
-                <div className="flex items-center gap-4 text-xs bg-stone-100 px-4 py-2.5 rounded-xl border border-stone-200">
-                  <span className="font-bold text-stone-700">Total Crates:</span>
-                  <input type="number" className={`${inputClass} w-20 text-center`} value={form.packing.totalCrates} onChange={e => setPacking('totalCrates', e.target.value)} placeholder="1" />
-                  <span className="font-bold text-stone-700">Pcs / Crate:</span>
-                  <input type="number" className={`${inputClass} w-24 text-center`} value={form.packing.piecesPerCrate} onChange={e => setPacking('piecesPerCrate', e.target.value)} placeholder="100" />
-                </div>
-              </div>
-
-              {/* Live Totals Card */}
-              <div className="bg-stone-950 text-white p-5 rounded-2xl shadow-xl border border-stone-800">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-                  <div className="bg-stone-900 p-3 rounded-xl border border-stone-800">
-                    <div className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">Total Taxable Value</div>
-                    <div className="text-base font-black text-white mt-1 font-mono">₹{fmt(taxableValue)}</div>
-                  </div>
-
-                  <div className="bg-stone-900 p-3 rounded-xl border border-stone-800">
-                    <div className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">
-                      {taxType === 'IGST' ? `IGST (${form.taxRate}%)` : `CGST+SGST (${form.taxRate}%)`}
-                    </div>
-                    <div className="text-base font-black text-white mt-1 font-mono">₹{fmt(taxAmount)}</div>
-                  </div>
-
-                  <div className="bg-stone-900 p-3 rounded-xl border border-stone-800">
-                    <div className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">GST Rate %</div>
-                    <input type="number" className="w-20 mx-auto text-center mt-1 bg-stone-950 text-amber-400 font-black rounded-lg border border-stone-700 text-xs py-1 outline-none focus:border-amber-400" value={form.taxRate} onChange={e => setField('taxRate', Number(e.target.value))} />
-                  </div>
-
-                  <div className="bg-amber-400/10 p-3 rounded-xl border border-amber-400/30">
-                    <div className="text-[10px] text-amber-400 font-black uppercase tracking-wider">Total Invoice Amount</div>
-                    <div className="text-lg font-black text-amber-400 mt-0.5 font-mono">₹{fmt(grandTotal)}</div>
-                  </div>
-                </div>
-
-                {grandTotal > 0 && (
-                  <div className="mt-4 text-[11px] text-stone-300 font-bold uppercase text-center border-t border-stone-800 pt-3 flex items-center justify-center gap-2">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{amountInWords(grandTotal)}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* ── 5. PART-B TRANSPORT DETAILS ──────────────────────────────────── */}
-          <div className={cardClass}>
-            <div className={boxHeaderClass}>
-              <span className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-amber-400" />
-                <span>7. PART-B (Dispatch & Transport Details)</span>
-              </span>
-            </div>
-            <div className={boxBodyClass}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
-                {/* Mode */}
-                <div className="flex items-center gap-3">
-                  <span className={labelClass}>Mode</span>
-                  {['Road', 'Rail', 'Air', 'Ship'].map(m => (
-                    <label key={m} className="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-stone-800">
-                      <input type="radio" name="mode" value={m} checked={form.partB.mode === m} onChange={e => setPartB('mode', e.target.value)} className="accent-amber-500" />
-                      <span>{m}</span>
-                    </label>
-                  ))}
-                </div>
-
-                {/* Vehicle Type */}
-                <div className="flex items-center gap-3">
-                  <span className={labelClass}>Vehicle Type</span>
-                  {['Regular', 'Over Dimensional Cargo'].map(vt => (
-                    <label key={vt} className="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-stone-800">
-                      <input type="radio" name="vehicleType" value={vt} checked={form.partB.vehicleType === vt} onChange={e => setPartB('vehicleType', e.target.value)} className="accent-amber-500" />
-                      <span>{vt}</span>
-                    </label>
-                  ))}
-                </div>
-
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-stone-100">
-                <div>
-                  <label className={labelClass}>Vehicle No.</label>
-                  <input className={inputClass} value={form.partB.vehicleNumber} onChange={e => setPartB('vehicleNumber', e.target.value)} placeholder="e.g. AP39WC1114" />
-                </div>
-                <div>
-                  <label className={labelClass}>Transporter Doc Date</label>
-                  <input type="date" className={inputClass} value={form.partB.docNoDate} onChange={e => setPartB('docNoDate', e.target.value)} />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* ── BOTTOM ACTION BAR ────────────────────────────────────────────── */}
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-stone-950/90 backdrop-blur-xl p-3 px-6 rounded-2xl shadow-2xl border border-stone-800 z-40 flex items-center gap-4 md:left-[calc(50%+8rem)]">
-            <button
-              type="button"
-              onClick={() => {
-                const valErr = validateForm();
-                if (valErr) { setError(valErr); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-                else { setError(''); setShowPreview(true); }
-              }}
-              className="bg-stone-800 hover:bg-stone-700 text-stone-200 px-5 py-2.5 rounded-xl font-bold text-xs shadow-sm transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
-            >
-              <Eye className="w-4 h-4 text-amber-400" />
-              <span>Preview A4</span>
-            </button>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-stone-950 px-7 py-2.5 rounded-xl font-black text-xs shadow-lg shadow-amber-500/20 transition active:scale-95 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
-            >
-              <Save className="w-4 h-4 text-stone-950" />
-              <span>{submitting ? 'Saving…' : 'Submit Invoice'}</span>
-            </button>
-
-            <Link
-              to="/admin/invoices"
-              className="bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 px-4 py-2.5 rounded-xl font-bold text-xs no-underline inline-block text-center transition active:scale-95"
-            >
-              Exit
-            </Link>
-          </div>
-
-        </form>
-      </div>
+  if (preview) return <div className="gst-print-page gst-studio gst-studio--preview">
+    <header className="gst-studio__preview-bar no-print">
+      <button type="button" className="staff-secondary" onClick={returnToReview} disabled={submitting}><ArrowLeft size={17} aria-hidden="true" /> Return to editor</button>
+      <div><p className="gst-studio__eyebrow">Not issued</p><h1 id="gst-preview-heading" tabIndex={-1} className="staff-display">Draft A4 preview</h1></div>
+      <button type="button" className="staff-primary" onClick={save} disabled={submitting}><Save size={17} aria-hidden="true" /> {submitting ? 'Saving…' : 'Save invoice'}</button>
+    </header>
+    {error && <p className="gst-studio__error no-print" role="alert">{error}</p>}
+    <p className="gst-studio__preview-note no-print">Check the buyer, items, and total before saving. The invoice number is assigned on save.</p>
+    <div className="gst-document-spacing staff-document-frame staff-scroll" role="region" aria-label="GST invoice draft preview" tabIndex={0}>
+      <InvoicePrint invoice={previewInvoice} draft />
     </div>
-  );
+  </div>;
+
+  return <div className="gst-studio">
+    <header className="gst-studio__hero">
+      <div className="gst-studio__hero-links">
+        <Link to={domesticList} onClick={confirmLeave}><ArrowLeft size={15} aria-hidden="true" /> GST invoice register</Link>
+        <Link to="/admin/export-drafts" onClick={confirmLeave}>Export drafts <ArrowRight size={15} aria-hidden="true" /></Link>
+      </div>
+      <div className="gst-studio__hero-heading">
+        <div>
+          <p className="gst-studio__eyebrow">Domestic billing studio</p>
+          <h1 className="staff-display">New GST invoice</h1>
+          <p>Buyer details, items, then review. Your company information is already filled in.</p>
+        </div>
+        <div className="gst-studio__hero-mark" aria-hidden="true"><FilePlus2 size={36} strokeWidth={1.3} /></div>
+      </div>
+    </header>
+
+    <StudioSteps step={step} farthest={farthest} go={go} />
+
+    <div className="gst-studio__layout">
+      <form className="gst-studio__form" onSubmit={next} noValidate>
+        {error && <p className="gst-studio__error" role="alert">{error}</p>}
+        <section className="gst-studio__panel gst-studio__stage" key={step} aria-labelledby="gst-step-heading">
+          <div className="gst-studio__panel-title">
+            <div><p className="gst-studio__eyebrow">Step {step + 1} of 3</p>
+            <h2 id="gst-step-heading" tabIndex={-1} className="staff-display">{['Buyer and delivery', 'Products and tax', 'Review and preview'][step]}</h2></div>
+          </div>
+
+          {step === 0 && <>
+            <div className="gst-studio__seller" id="gst-seller-status" tabIndex={-1}>
+              <Building2 size={18} aria-hidden="true" />
+              {seller ? <div><strong>{seller.name}</strong><span>Seller GSTIN: {seller.gstin}</span></div>
+                : sellerFailed ? <div><strong>Company billing details couldn’t load.</strong><button type="button" onClick={retrySeller}>Retry</button></div>
+                : <span role="status">Loading company details…</span>}
+            </div>
+            <div className="gst-studio__fields">
+              <Input id="gst-buyer-name" label="Buyer name" value={form.buyer.name} onChange={v => sub('buyer', 'name', v)} maxLength={160} placeholder="Company or buyer name" required />
+              <Input id="gst-invoice-date" label="Invoice date" type="date" value={form.invoiceDate} onChange={v => set('invoiceDate', v)} required />
+              <Input id="gst-buyer-gstin" label="Buyer GSTIN" value={form.buyer.gstin} onChange={v => sub('buyer', 'gstin', v.toUpperCase())} maxLength={30} placeholder="GSTIN, if applicable" />
+              <Select id="gst-buyer-state" label="Buyer state" value={form.buyer.state} options={INDIAN_GST_STATES} onChange={v => setPartyState('buyer', v)} />
+              <Textarea id="gst-buyer-address" label="Billing address" value={form.buyer.address} onChange={v => sub('buyer', 'address', v)} maxLength={1000} className="gst-studio__span" placeholder="Street, city and postal code" />
+            </div>
+
+            <label className="gst-studio__toggle">
+              <input type="checkbox" checked={form.sameAsbuyer} onChange={e => set('sameAsbuyer', e.target.checked)} />
+              <span><strong>Ship to the billing address</strong><small>Uncheck to enter a different consignee.</small></span>
+            </label>
+            {!form.sameAsbuyer && <div className="gst-studio__fields gst-studio__reveal">
+              <Input id="gst-consignee-name" label="Consignee name" value={form.consignee.name} onChange={v => sub('consignee', 'name', v)} maxLength={160} required />
+              <Select id="gst-consignee-state" label="Delivery state" value={form.consignee.state} options={INDIAN_GST_STATES} onChange={v => setPartyState('consignee', v)} />
+              <Input id="gst-consignee-gstin" label="Consignee GSTIN" value={form.consignee.gstin} onChange={v => sub('consignee', 'gstin', v.toUpperCase())} maxLength={30} placeholder="GSTIN, if applicable" />
+              <Input id="gst-consignee-place" label="Delivery place" value={form.consignee.place} onChange={v => sub('consignee', 'place', v)} />
+              <Textarea id="gst-consignee-address" label="Shipping address" value={form.consignee.address} onChange={v => sub('consignee', 'address', v)} maxLength={1000} className="gst-studio__span" />
+            </div>}
+          </>}
+
+          {step === 1 && <>
+            <div className="gst-studio__item-list" aria-label="Invoice line items">
+              {form.lineItems.map((item, index) => {
+                const id = 'gst-item-' + item.key + '-';
+                const patch = (name, value) => patchItem(item.key, { [name]: value });
+                return <fieldset className="gst-studio__item gst-studio__reveal" key={item.key}>
+                  <legend className="sr-only">Item {index + 1}</legend>
+                  <div className="gst-studio__item-header">
+                    <span>Item {index + 1}</span>
+                    <strong>{moneyText(totals.lineItems[index]?.amount)}</strong>
+                    {form.lineItems.length > 1 && <button type="button" className="gst-studio__remove" onClick={() => removeLine(item.key)} aria-label={'Remove item ' + (index + 1)}><Trash2 size={17} aria-hidden="true" /></button>}
+                  </div>
+                  <div className="gst-studio__fields">
+                    <Field id={id + 'catalog'} label="Find a product" className="gst-studio__span">
+                      <select id={id + 'catalog'} className="staff-field gst-studio__input" value="" onChange={e => {
+                        const product = products.find(p => p.id === e.target.value);
+                        if (product) patchItem(item.key, { description: product.name, rate: '', hsnCode: '' });
+                      }}>
+                        <option value="">{catalogLoading ? 'Loading products…' : 'Choose a catalog name (optional)'}</option>
+                        {products.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
+                      </select>
+                    </Field>
+                    <Input id={id + 'description'} label="Description of goods" value={item.description} onChange={v => patch('description', v)} className="gst-studio__span" placeholder="Description of Goods" maxLength={500} required />
+                    <Input id={id + 'qty'} label="Quantity" value={item.qty} onChange={v => patch('qty', v)} type="number" min="0" step="any" placeholder="Qty" required />
+                    <Input id={id + 'rate'} label="Unit rate (₹)" value={item.rate} onChange={v => patch('rate', v)} type="number" min="0" step="any" placeholder="Rate" required />
+                    <Input id={id + 'unit'} label="Unit" value={item.unit} onChange={v => patch('unit', v)} maxLength={30} />
+                    <Input id={id + 'hsn'} label="HSN code" value={item.hsnCode} onChange={v => patch('hsnCode', v)} maxLength={30} inputMode="numeric" placeholder="Verified HSN" />
+                  </div>
+                </fieldset>;
+              })}
+            </div>
+            <button type="button" className="staff-secondary gst-studio__add" onClick={addLine} disabled={form.lineItems.length >= 100}><Plus size={18} aria-hidden="true" /> Add line item</button>
+            <div className="gst-studio__fields gst-studio__tax">
+              <Input id="gst-tax-rate" label="GST rate (%)" value={form.taxRate} onChange={v => set('taxRate', v)} type="number" min="0" max="100" step="any" required hint="Confirm the rate for this invoice. It is not inferred from the catalog." />
+            </div>
+            <Disclosure title="Packing details" detail={form.packing.totalCrates ? form.packing.totalCrates + ' crates · ' + form.packing.piecesPerCrate + ' pcs per crate' : 'Crates and pieces per crate'}>
+              <div className="gst-studio__fields">
+                <Input id="gst-crates" label="Total crates" value={form.packing.totalCrates} onChange={v => sub('packing', 'totalCrates', v)} type="number" min="0" step="1" />
+                <Input id="gst-pieces" label="Pieces per crate" value={form.packing.piecesPerCrate} onChange={v => sub('packing', 'piecesPerCrate', v)} type="number" min="0" step="any" />
+              </div>
+            </Disclosure>
+          </>}
+
+          {step === 2 && <>
+            <dl className="gst-studio__review">
+              <div><dt>Billed to</dt><dd>{form.buyer.name}</dd><small>{form.buyer.state}</small></div>
+              <div><dt>Shipped to</dt><dd>{form.sameAsbuyer ? 'Same as buyer' : form.consignee.name}</dd><small>{payload.consignee.state}</small></div>
+              <div><dt>Invoice number</dt><dd>{form.customInvoice ? form.invoiceNumber || 'Custom number needed' : 'Automatic on save'}</dd><small>FY {fy}</small></div>
+              <div><dt>Invoice total</dt><dd>{moneyText(totals.grandTotal)}</dd><small>{form.lineItems.length} item {form.lineItems.length === 1 ? 'line' : 'lines'}</small></div>
+            </dl>
+            <Disclosure title="Invoice options" detail="Purchase order, copy type, or custom number">
+              <div className="gst-studio__fields">
+                <Input id="gst-po" label="Purchase order number" value={form.poNumber} onChange={v => set('poNumber', v)} maxLength={120} />
+                <Input id="gst-supply-place" label="Place of supply" value={form.placeOfSupply} onChange={v => set('placeOfSupply', v)} maxLength={120} />
+                <Select id="gst-document-type" label="Document type" value={form.docType} onChange={v => set('docType', v)} options={['Tax Invoice', 'Bill of Supply', 'Delivery Challan']} />
+                <Select id="gst-copy" label="Copy type" value={form.copyType} onChange={v => set('copyType', v)} options={['ORIGINAL FOR RECIPIENT', 'DUPLICATE FOR TRANSPORTER', 'TRIPLICATE FOR SUPPLIER']} />
+                <Select id="gst-transaction" label="Transaction type" value={form.transactionType} onChange={v => set('transactionType', v)} options={['Regular', 'Bill to - Ship to', 'Bill from - Dispatch from', 'Combination of 2 & 3']} />
+                <label className="gst-studio__toggle gst-studio__span"><input type="checkbox" checked={form.customInvoice} onChange={e => set('customInvoice', e.target.checked)} /><span><strong>Enter a custom invoice number</strong></span></label>
+                {form.customInvoice && <Input id="gst-custom-number" label="Custom invoice number" value={form.invoiceNumber} onChange={v => set('invoiceNumber', v)} maxLength={80} required />}
+              </div>
+            </Disclosure>
+            <Disclosure title="Dispatch and transport" detail="Vehicle number, mode and dispatch address">
+              <div className="gst-studio__fields">
+                <Select id="gst-mode" label="Transport mode" value={form.partB.mode} onChange={v => sub('partB', 'mode', v)} options={['Road', 'Rail', 'Air', 'Ship']} />
+                <Select id="gst-vehicle-type" label="Vehicle type" value={form.partB.vehicleType} onChange={v => sub('partB', 'vehicleType', v)} options={['Regular', 'Over Dimensional Cargo']} />
+                <Input id="gst-vehicle" label="Vehicle number" value={form.partB.vehicleNumber} onChange={v => sub('partB', 'vehicleNumber', v)} />
+                <Input id="gst-transporter-date" label="Transport document date" type="date" value={form.partB.docNoDate} onChange={v => sub('partB', 'docNoDate', v)} />
+                <Input id="gst-dispatch-line1" label="Dispatch address line 1" value={form.dispatchFrom.address1} onChange={v => sub('dispatchFrom', 'address1', v)} />
+                <Input id="gst-dispatch-line2" label="Dispatch address line 2" value={form.dispatchFrom.address2} onChange={v => sub('dispatchFrom', 'address2', v)} />
+                <Input id="gst-dispatch-place" label="Dispatch place" value={form.dispatchFrom.place} onChange={v => sub('dispatchFrom', 'place', v)} />
+                <Input id="gst-dispatch-pin" label="PIN code" value={form.dispatchFrom.pincode} onChange={v => sub('dispatchFrom', 'pincode', v)} inputMode="numeric" />
+                <Textarea id="gst-notes" label="Internal notes" value={form.notes} onChange={v => set('notes', v)} maxLength={3000} className="gst-studio__span" />
+              </div>
+            </Disclosure>
+            <p className="gst-studio__review-note"><Truck size={16} aria-hidden="true" /> Transport details are recorded here; the form does not create an e-way bill.</p>
+          </>}
+        </section>
+
+        <div className="gst-studio__actions">
+          {step > 0 ? <button type="button" className="staff-secondary" onClick={() => go(step - 1)}><ArrowLeft size={16} aria-hidden="true" /> Back</button>
+            : <span className="gst-studio__action-note">Domestic invoices only</span>}
+          <button type="submit" className="staff-primary">
+            {step === 2 ? <><Eye size={18} aria-hidden="true" /> Preview A4</> : <>Continue to {step === 0 ? 'items' : 'review'} <ArrowRight size={16} aria-hidden="true" /></>}
+          </button>
+        </div>
+      </form>
+      <LiveTotals totals={totals} taxRate={form.taxRate} taxType={taxType} lines={form.lineItems.length} />
+    </div>
+  </div>;
 }
