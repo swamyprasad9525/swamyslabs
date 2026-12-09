@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
+import { exportLayoutFields } from '../../src/lib/exportLayoutFields.js';
 import ExportDraft from '../models/ExportDraft.js';
 import { verifyAdmin } from '../middleware/auth.js';
 import { requireDatabase } from '../config/database.js';
+import { readExportArchiveReport } from '../services/exportArchiveReport.js';
 import { computeDraftTotals, validateExportDraft } from '../services/exportDrafts.js';
 
 const router = Router();
@@ -15,6 +17,7 @@ const exposeDraft = data => {
 };
 
 router.get('/archive-summary', (_req, res) => res.json({
+  ...readExportArchiveReport(),
   workbooksReviewed: 169, pdfsReviewed: 1, officeFilesSkipped: 2,
   families: [
     { material: 'Tandur Yellow limestone', mentions: 64, examples: 'Calibrated paving, French Opus, cobbles and bullnose coping' },
@@ -36,9 +39,12 @@ router.get('/', async (req, res) => {
       ExportDraft.find({}).sort({ updatedAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
       ExportDraft.countDocuments(),
     ]);
-    const drafts = records.map(({ items, buyerAddress: _buyerAddress, deliveryAddress: _deliveryAddress, notes: _notes, ...row }) => (
-      { ...exposeDraft(row), itemCount: items.length, totals: computeDraftTotals({ ...row, items }) }
-    ));
+    const drafts = records.map(({ items, buyerAddress: _buyerAddress, deliveryAddress: _deliveryAddress, notes: _notes, ...record }) => {
+      const row = { ...record };
+      for (const [name] of exportLayoutFields) delete row[name];
+      const { __v: _version, ...listRow } = row;
+      return { ...listRow, itemCount: items.length, totals: computeDraftTotals({ ...row, items }) };
+    });
     return res.json({ drafts, page, total, pages: Math.max(1, Math.ceil(total / pageSize)) });
   } catch { return sendError(res); }
 });

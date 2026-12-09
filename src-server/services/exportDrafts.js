@@ -1,5 +1,8 @@
-const lengths = { buyerName: 160, buyerAddress: 500, deliveryAddress: 500, destinationCountry: 100, reference: 60, notes: 2000, invoiceDate: 10, currency: 3, taxTreatment: 16 };
-const itemFields = new Set(['description', 'hsn', 'unit', 'quantity', 'unitPrice']);
+import { exportLayoutFields, exportSizeLimit } from '../../src/lib/exportLayoutFields.js';
+
+const lengths = {
+  ...Object.fromEntries(exportLayoutFields.map(([name, , max]) => [name, max])), buyerName: 160, buyerAddress: 500, deliveryAddress: 500, destinationCountry: 100, reference: 60, notes: 2000, invoiceDate: 10, currency: 3, taxTreatment: 16 };
+const itemFields = new Set(['description', 'size', 'hsn', 'unit', 'quantity', 'unitPrice']);
 const taxModes = new Set(['UNCONFIRMED', 'LUT', 'IGST']);
 const isRecord = value => value != null && typeof value === 'object' && !Array.isArray(value);
 
@@ -36,6 +39,7 @@ export function validateExportDraft(body) {
       if (!isRecord(item) || Object.keys(item).some(key => !itemFields.has(key))) throw Error(`${row} has an unsupported field.`);
       const clean = {
         description: textField(item.description, 240, `${row} description`),
+        size: textField(item.size, exportSizeLimit, `${row} size`),
         hsn: textField(item.hsn, 8, `${row} HSN`), unit: textField(item.unit, 20, `${row} unit`),
         quantity: decimal(item.quantity, 0.000001, 1e8, `${row} quantity`),
         unitPrice: decimal(item.unitPrice, 0, 1e9, `${row} unit price`),

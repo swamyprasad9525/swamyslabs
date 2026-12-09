@@ -15,6 +15,20 @@ describe('export drafts', () => {
     expect(computeDraftTotals(value)).toEqual({ subtotal: 501.2, tax: null, total: null });
     expect(computeDraftTotals({ ...value, taxTreatment: 'LUT' })).toEqual({ subtotal: 501.2, tax: 0, total: 501.2 });
   });
+  it('keeps layout details editable without creating statutory values', () => {
+    const { value } = validateExportDraft({
+      exporterName: 'Sample business', exporterAddress: 'Example industrial estate',
+      consigneeName: 'Example consignee', buyerOrderNumber: 'PO-SAMPLE', grossWeight: '120 kg',
+      loadingPort: 'Example port', items: [{ description: 'Sample stone', size: '600 × 400 mm', unit: 'SQM', quantity: 3, unitPrice: 5 }],
+    });
+    expect(value).toMatchObject({
+      exporterName: 'Sample business', exporterAddress: 'Example industrial estate', consigneeName: 'Example consignee',
+      buyerOrderNumber: 'PO-SAMPLE', grossWeight: '120 kg', loadingPort: 'Example port', items: [{ size: '600 × 400 mm' }],
+    });
+    expect(value).not.toHaveProperty('invoiceNumber');
+    expect(value).not.toHaveProperty('irn');
+    expect(validateExportDraft({ buyerOrderNumber: 'X'.repeat(81) }).error).toMatch(/buyerOrderNumber/);
+  });
   it('rejects final invoice data, private contact fields, invalid dates, and invalid lines', () => {
     for (const input of [
       { invoiceNumber: 'INV-1' }, { status: 'ISSUED' }, { irn: 'test' }, { email: 'qa@example.com' },

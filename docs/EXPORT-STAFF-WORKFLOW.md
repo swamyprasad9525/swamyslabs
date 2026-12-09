@@ -19,3 +19,16 @@ Do not use the new draft as a tax invoice. Continue with the company's current a
 ## Archive and privacy
 
 Exports → Export archive summary contains only aggregate material evidence. The source ZIP had 169 readable workbooks, one PDF and two Office lock files. Counts reflect material mentions, not audited sales, on-hand stock or current tax settings. No historic invoices, invoice numbers, customer addresses, names, emails, phone numbers or financial amounts have been imported, published, or used to initialise a numbering counter. Any later backfill should have a separate reconciliation step against the company's actual ledger and must never reissue an old invoice.
+
+## Invoice-first staff workspace
+
+- Go to **Overview → Create export invoice draft**. Enter the buyer and shipment, then open **Exporter, shipping and print details** for the additional fields shown on the archive layout.
+- **Preview invoice layout** uses the edited values, even before save. Use **Print or save draft PDF** for a review copy. The printable A4 layout follows the boxed export-format worksheet (exporter, consignee, references, shipping, goods, weights and totals). It does not reproduce the original Excel file, include its data, sign the document, calculate INR GST amounts or issue an invoice. Do not send the draft as a tax invoice.
+- Existing domestic GST invoices and products remain available. Enquiry pipeline and inventory are under **More tools**; nothing is deleted.
+- Dashboard inspiration: [Zoho Books Quick Create](https://www.zoho.com/in/books/help/invoice/) and [Odoo sales-journal drafts and invoice reports](https://www.odoo.com/documentation/19.0/applications/finance/accounting/customer_invoices.html). Swamy Slabs opens directly to invoice creation and archive insights, not unused operational metrics.
+
+### Private monthly report
+
+Set the **server-only** Vercel environment variable `SWAMY_EXPORT_ARCHIVE_REPORT` for the intended deployment. It accepts a JSON object with `documentsByMonth`, an array of observed `{ "month": "YYYY-MM", "count": 1 }` entries. Keep real data out of the public repository, client variables, fixtures, logs, and build artifacts. Do not add a missing month with count zero or include any per-document or customer information. Malformed or absent configuration leaves the monthly chart unavailable rather than fabricating figures.
+
+The staff chart counts distinct archived documents with an unambiguous document date (after normalizing identifiers in memory and excluding copies and conflicting records). It includes more than one worksheet format and is not a shipment count, financial total or definitive record of issued tax invoices. Material figures are workbook mentions and may overlap across categories. No original invoice files, customer records or statutory numbering data are imported.

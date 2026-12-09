@@ -1,3 +1,5 @@
+import { exportLayoutFields } from '../../lib/exportLayoutFields';
+
 export const EXPORT_DRAFTS_PATH = '/admin/export-drafts';
 export const EXPORT_DRAFTS_API = '/api/admin/export-drafts';
 
@@ -7,7 +9,7 @@ export const TAX_OPTIONS = [
   ['IGST', 'With payment of IGST'],
 ];
 
-export const newItem = () => ({ description: '', hsn: '', unit: '', quantity: '', unitPrice: '' });
+export const newItem = () => ({ description: '', size: '', hsn: '', unit: '', quantity: '', unitPrice: '' });
 
 export function todayInIndia() {
   const parts = new Intl.DateTimeFormat('en-IN', {
@@ -25,6 +27,7 @@ const toText = value => value == null ? '' : String(value);
 export function draftForm(draft) {
   const fields = draftFields(draft);
   return {
+    ...Object.fromEntries(exportLayoutFields.map(([name]) => [name, toText(fields[name])])),
     invoiceDate: toText(fields.invoiceDate).slice(0, 10) || (draft ? '' : todayInIndia()),
     buyerName: toText(fields.buyerName),
     buyerAddress: toText(fields.buyerAddress),
@@ -52,7 +55,7 @@ export function serializeDraft(form) {
   }
   fields.items = form.items.flatMap((row, index) => {
     const parts = Object.fromEntries(Object.keys(newItem()).map(key => [key, toText(row[key]).trim()]));
-    const { description, hsn, unit, quantity, unitPrice } = parts;
+    const { description, size, hsn, unit, quantity, unitPrice } = parts;
     if (!Object.values(parts).some(Boolean)) return [];
     if (!description || !unit || !quantity || !unitPrice) {
       throw new Error(`Line ${index + 1}: enter a description, unit, quantity and unit price, or remove the line.`);
@@ -65,7 +68,7 @@ export function serializeDraft(form) {
     if (!Number.isFinite(units) || units <= 0 || units > 100_000_000 || !Number.isFinite(price) || price < 0 || price > 1_000_000_000) {
       throw new Error(`Line ${index + 1}: quantity must be above zero and at most 100,000,000; unit price must be between zero and 1,000,000,000.`);
     }
-    return [{ description, hsn, unit, quantity: units, unitPrice: price }];
+    return [{ description, size, hsn, unit, quantity: units, unitPrice: price }];
   });
   return fields;
 }
