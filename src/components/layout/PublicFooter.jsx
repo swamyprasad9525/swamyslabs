@@ -20,6 +20,7 @@ export default function PublicFooter() {
               <li><Link to="/">Home</Link></li>
               <li><Link to="/stones">Materials</Link></li>
               <li><Link to="/buyer-guide">Buyer guide</Link></li>
+              <li><Link to="/project-planner">Project planner</Link></li>
               <li><Link to="/about">About</Link></li>
               <li><Link to="/contact">Contact</Link></li>
             </ul>
@@ -39,7 +40,7 @@ export default function PublicFooter() {
             </ul>
           </div>
         </div>
-        <div className="flex flex-col gap-3 pt-7 text-xs text-stone-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 pt-7 text-xs text-[#a4ada5] sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Swamy Slabs. All rights reserved.</p>
           <p>Natural stone · Surface finishing · Project supply</p>
         </div>

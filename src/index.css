@@ -228,3 +228,30 @@
 .buyer-action-light:hover { background:#f4dbb9; }
 .buyer-action-outline { border-color:#b3cbb5; color:#f1f4ed; }
 .buyer-action-outline:hover { background:#f1f4ed; color:#172b22; }
+
+/* Public buyer experience. Scoped away from the staff portal. */
+.trade-hero {
+  background: radial-gradient(ellipse at 14% 32%, #fffbf2 0%, transparent 54%),
+    linear-gradient(115deg, #f4ebdc, #e9dece);
+}
+.trade-action-secondary {
+  background: #fbf7ee;
+  border-color: #9f9f89;
+  color: #203b2e;
+}
+.trade-action-secondary:hover { background: #e6ecdf; border-color: #698473; }
+.trade-material-switch {
+  min-height: 44px;
+  border: 1px solid #a1ac9b;
+  border-radius: 999px;
+  padding: .45rem .7rem;
+  color: #284234;
+  font-size: .73rem;
+  font-weight: 650;
+}
+.trade-material-switch:hover { background: #ebeee5; }
+.trade-material-switch[aria-pressed="true"] { background: #233f31; border-color: #233f31; color: white; }
+.trade-stone-fallback { background: linear-gradient(145deg, #6c7a67, #273d32); }
+.trade-quote-band { background: linear-gradient(115deg, #1b382b, #2f4d3d); }
+.nav-link[aria-current="page"]::after { transform: scaleX(1); }
+#mobile-navigation [aria-current="page"] { color: #254e37; text-decoration: underline; text-underline-offset: 4px; }
