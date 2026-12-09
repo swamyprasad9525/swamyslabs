@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { readExportArchiveReport } from './exportArchiveReport.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  readExportArchiveReport, readSavedExportArchiveReport, saveExportArchiveReport, validateExportArchiveUpload,
+} from './exportArchiveReport.js';
 
 describe('private archive report', () => {
   it('returns only allowlisted monthly fields and keeps missing months unknown', () => {
@@ -15,5 +17,52 @@ describe('private archive report', () => {
       expect(readExportArchiveReport(JSON.stringify({ documentsByMonth: fields }))).toBeNull();
     }
     expect(readExportArchiveReport('{ nope')).toBeNull();
+  });
+});
+
+describe('strict upload and singleton persistence', () => {
+  const aggregate = { documentsByMonth: [{ month: '2042-02', count: 2 }, { month: '2041-12', count: 10 }] };
+
+  it('accepts strictly shaped, unsorted observed months and computes the total', () => {
+    expect(validateExportArchiveUpload(aggregate)).toEqual({
+      documentsByMonth: [{ month: '2041-12', count: 10 }, { month: '2042-02', count: 2 }],
+      docsDated: 12,
+    });
+  });
+
+  it('rejects extra fields at both levels and rejects invalid month/count boundaries before storage', () => {
+    for (const input of [
+      { ...aggregate, docsDated: 12 },
+      { documentsByMonth: [{ month: '2041-12', count: 12, invoiceNumber: 'synthetic' }] },
+      { documentsByMonth: [{ month: '2041-12\n', count: 12 }] },
+      { documentsByMonth: [{ month: '2041-00', count: 1 }] },
+      { documentsByMonth: [{ month: '2100-01', count: 1 }] },
+      { documentsByMonth: [{ month: '2041-12', count: 10001 }] },
+      { documentsByMonth: [{ month: '2041-12', count: 1.1 }] },
+      { documentsByMonth: [{ month: '2041-12', count: 12 }, { month: '2041-12', count: 1 }] },
+      { documentsByMonth: Array.from({ length: 241 }, (_, i) => ({ month: '2041-01', count: i + 1 })) },
+    ]) expect(validateExportArchiveUpload(input)).toBeNull();
+  });
+
+  it('does not perform an invalid write and stores only monthly counts under a fixed key', async () => {
+    let existing;
+    const query = (value) => ({ select: () => ({ lean: async () => value }) });
+    const model = {
+      findById: vi.fn(() => query(existing)),
+      findOneAndUpdate: vi.fn((filter, command) => {
+        existing = command.$set;
+        return query(existing);
+      }),
+    };
+    await expect(saveExportArchiveReport({ documentsByMonth: [{ month: '2041-00', count: 5 }] }, { model }))
+      .rejects.toThrow('Invalid archive aggregate.');
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+    await expect(saveExportArchiveReport({ ...aggregate, docsDated: 99 }, { model })).resolves.toMatchObject({ docsDated: 12 });
+    expect(model.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: 'export-archive-monthly-report' },
+      { $set: { documentsByMonth: [{ month: '2041-12', count: 10 }, { month: '2042-02', count: 2 }] } },
+      { upsert: true, returnDocument: 'after', runValidators: true },
+    );
+    await expect(readSavedExportArchiveReport({ model })).resolves.toMatchObject({ docsDated: 12 });
   });
 });

@@ -24,11 +24,11 @@ import './workspace.css';
 
 const NAV_GROUPS = [
   {
-    label: 'Export invoicing',
+    label: 'Workspace',
     items: [
       { label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard, end: true },
       { label: 'Export invoice drafts', path: '/admin/export-drafts', icon: FileText, end: true },
-      { label: 'Export archive summary', path: '/admin/export-archive', icon: Archive },
+      { label: 'Archive reports', path: '/admin/export-archive', icon: Archive },
     ],
   },
   { label: 'Business records', items: [
