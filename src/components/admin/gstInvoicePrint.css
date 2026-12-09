@@ -153,16 +153,25 @@
 
 @media print {
   .gst-sheet.invoice-print-root:not(.gst-sheet--export) {
-    border-top: 2px solid #000 !important;
+    border: 2px solid #000 !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    color-scheme: only light;
+    forced-color-adjust: none;
     background: #fff !important;
     color: #000 !important;
   }
-  .gst-sheet:not(.gst-sheet--export) :is(header, table, tbody, thead, tr, td, th, dd) {
+  .gst-sheet:not(.gst-sheet--export) * {
     color: #000 !important;
+    /* Use line work only, not color fills or gradients. */
+    background-image: none !important;
+  }
+  .gst-sheet:not(.gst-sheet--export) :is(header, table, td, th, dd) {
     background-color: #fff !important;
   }
   .gst-invoice-view,
   .gst-invoice-view .staff-document-frame {
+    color-scheme: only light;
     background: #fff !important;
     box-shadow: none !important;
   }
