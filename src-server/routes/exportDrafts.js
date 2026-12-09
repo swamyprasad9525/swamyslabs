@@ -5,8 +5,10 @@ import { exportSellerFields, EXPORT_SELLER_FIELDS } from '../../src/lib/invoiceS
 import { SELLER } from '../constants/seller.js';
 import ExportDraft from '../models/ExportDraft.js';
 import { verifyAdmin } from '../middleware/auth.js';
-import { requireDatabase } from '../config/database.js';
-import { readExportArchiveReport } from '../services/exportArchiveReport.js';
+import { connectDB, requireDatabase } from '../config/database.js';
+import {
+  readExportArchiveReport, readSavedExportArchiveReport, saveExportArchiveReport, validateExportArchiveUpload,
+} from '../services/exportArchiveReport.js';
 import { computeDraftTotals, validateExportDraft } from '../services/exportDrafts.js';
 
 const router = Router();
@@ -19,17 +21,43 @@ const exposeDraft = data => {
   return { ...draft, ...sellerDefaults, totals: computeDraftTotals(draft) };
 };
 
-router.get('/archive-summary', (_req, res) => res.json({
-  ...readExportArchiveReport(),
-  workbooksReviewed: 169, pdfsReviewed: 1, officeFilesSkipped: 2,
-  families: [
-    { material: 'Tandur Yellow limestone', mentions: 64, examples: 'Calibrated paving, French Opus, cobbles and bullnose coping' },
-    { material: 'Napa stone / slabs', mentions: 52, examples: 'Machine-cut slabs; recorded 15 mm and 22 mm examples' },
-    { material: 'Tandur Grey limestone', mentions: 22, examples: 'Calibrated paving, cobbles and bullnose pieces' },
-    { material: 'Black limestone (unspecified)', mentions: 18, examples: 'Mixed patterns and black antique formats; confirm identity' },
-    { material: 'Kadapa / Cuddapah black limestone', mentions: 17, examples: 'Machine-cut pieces and French Opus paving' },
-  ],
-}));
+const archiveReferenceFamilies = [
+  { material: 'Tandur Yellow limestone', mentions: 64, examples: 'Calibrated paving, French Opus, cobbles and bullnose coping' },
+  { material: 'Napa stone / slabs', mentions: 52, examples: 'Machine-cut slabs; recorded 15 mm and 22 mm examples' },
+  { material: 'Tandur Grey limestone', mentions: 22, examples: 'Calibrated paving, cobbles and bullnose pieces' },
+  { material: 'Black limestone (unspecified)', mentions: 18, examples: 'Mixed patterns and black antique formats; confirm identity' },
+  { material: 'Kadapa / Cuddapah black limestone', mentions: 17, examples: 'Machine-cut pieces and French Opus paving' },
+];
+
+const archiveResponse = (report, reportSource) => ({
+  families: archiveReferenceFamilies,
+  documentsByMonth: report?.documentsByMonth || [],
+  docsDated: report?.docsDated ?? null,
+  reportSource,
+});
+
+router.get('/archive-summary', async (_req, res) => {
+  try {
+    await connectDB();
+    const saved = await readSavedExportArchiveReport();
+    if (saved) return res.json(archiveResponse(saved, 'saved'));
+  } catch { /* If storage is unavailable, use the server-only configured fallback. */ }
+
+  const configured = readExportArchiveReport();
+  return res.json(archiveResponse(configured, configured ? 'configured' : null));
+});
+
+router.put('/archive-summary', async (req, res) => {
+  const report = validateExportArchiveUpload(req.body);
+  if (!report) return res.status(400).json({ error: 'Upload only unique YYYY-MM months with positive whole-number document counts. No other fields are allowed.' });
+  try {
+    await connectDB();
+    const saved = await saveExportArchiveReport(report);
+    return res.json(archiveResponse(saved, 'saved'));
+  } catch {
+    return res.status(503).json({ error: 'Report storage is unavailable. Nothing was confirmed saved; please try again.' });
+  }
+});
 
 router.use(requireDatabase);
 const sendError = res => res.status(500).json({ error: 'Export draft could not be processed. Try again.' });
