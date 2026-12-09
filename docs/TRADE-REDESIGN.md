@@ -72,7 +72,20 @@ The homepage leads with material photography, a clear trade quote action and thr
 buyer-selectable reference examples. All original product listings remain in the catalog.
 The images are labeled as reference material until the company supplies actual photos.
 
-Recommend one small **Staff sign-in** link in the global public footer's bottom utility
-row (right on desktop, after the copyright line on mobile). Link directly to
-`/admin/login`; keep it out of the buyer header and hero. This recommendation does
-not add a link or change any authentication or indexing controls.
+One small **Staff sign-in** link is now in the global public footer's bottom utility
+row (right on desktop, after the copyright line on mobile). It links directly to
+`/admin/login`; it stays out of the buyer header and hero. The page and admin routes remain protected and excluded from indexing.
+
+## Staff portal refresh and release checks
+
+The public footer keeps staff access separate from buying actions. The staff workspace
+groups Sales, Stock, and Domestic billing and keeps invoices labeled as domestic GST
+documents rather than export invoices. Dashboard queue links open the relevant CRM stage.
+
+Verify using a separate MongoDB replica set and synthetic customers, not live records:
+sign in (including wrong and expired sessions), search and advance a lead, log an
+activity, convert a qualified lead, edit/search the customer, receive and move physical
+stock, add and adjust an individual slab, then generate, preview, print, and export a
+test domestic invoice. Stock receipt and adjustment balance updates explicitly opt into
+Mongoose aggregation pipelines and retain transaction and negative-balance checks.
+The production website check is read-only; live email delivery is not part of this test.

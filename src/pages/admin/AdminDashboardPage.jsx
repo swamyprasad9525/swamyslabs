@@ -33,7 +33,7 @@ const WORKSPACE_LINKS = [
   { label: 'Inventory', description: 'Review stock records and material batches.', href: '/admin/inventory', icon: Boxes },
   { label: 'Domestic GST invoices', description: 'Manage Indian GST records separately from export enquiries.', href: '/admin/invoices', icon: FileText },
 ];
-const CARD = 'min-w-0 overflow-hidden rounded-xl border border-[#e4dfd4] bg-white shadow-[0_3px_16px_rgba(48,38,26,0.04)]';
+const CARD = 'staff-panel min-w-0 overflow-hidden rounded-xl border border-[#e4dfd4] bg-white shadow-[0_3px_16px_rgba(48,38,26,0.04)]';
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#866b41]';
 
 function DashboardSkeleton() {
@@ -51,7 +51,7 @@ function DashboardSkeleton() {
 function SalesQueueCard({ item, count }) {
   const Icon = item.icon;
   return (
-    <Link to="/admin/crm" className={`${CARD} ${FOCUS} group flex flex-col justify-between gap-4 p-4 text-stone-950 no-underline transition-colors hover:border-[#c2a775] hover:bg-[#fdfcf9] sm:p-5`}>
+    <Link to={`/admin/crm?stage=${item.stage}`} className={`${CARD} ${FOCUS} group flex flex-col justify-between gap-4 p-4 text-stone-950 no-underline transition-colors hover:border-[#c2a775] hover:bg-[#fdfcf9] sm:p-5`}>
       <div className="flex min-w-0 items-center justify-between gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-[#e7dfcc] bg-[#f7f3e8] text-[#6a542e]">
           <Icon aria-hidden="true" className="size-[18px]" />
@@ -144,7 +144,7 @@ export default function AdminDashboardPage() {
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[.21em] text-[#e1c69a]">Swamy Slabs Operations</p>
-            <h1 id="sales-overview-title" className="mt-2 text-3xl font-semibold tracking-tight sm:text-[2.55rem]">Sales overview</h1>
+            <h1 id="sales-overview-title" className="staff-display mt-2 text-[2.05rem] sm:text-[2.9rem]">Sales overview</h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#e8e7df]">Review incoming enquiries, follow up with buyers and see which requests are ready to quote.</p>
           </div>
           <div className="flex flex-wrap gap-2">

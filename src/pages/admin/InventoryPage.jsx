@@ -18,6 +18,7 @@ import {
   Warehouse,
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
+import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
 import { getAllStones } from '../../lib/catalog';
 import {
   batchAreaOnHand,
@@ -40,7 +41,7 @@ const EMPTY_FILTERS = Object.freeze({ search: '', stone: '', finish: '', status:
 function MetricCard({ label, value, detail, icon }) {
   const Icon = icon;
   return (
-    <article className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+    <article className="staff-panel rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-black uppercase tracking-[0.12em] text-stone-500">{label}</p>
@@ -155,21 +156,18 @@ export default function InventoryPage() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-700">Physical material control</p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-stone-950 sm:text-3xl">Batch Inventory</h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-stone-600">Auditable batch and slab availability from persisted inventory records.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={loadInventory} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 text-xs font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-60">
+      <WorkspacePageHeading
+        label="Operations · stock"
+        title="Batch Inventory"
+        description="Review verified batches, slab locations and recorded stock balances."
+        icon={Boxes}
+        actions={<>
+          <button type="button" onClick={loadInventory} disabled={loading} className="staff-secondary">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Refresh
           </button>
-          <Link to="/admin/inventory/batches/new" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-stone-950 px-4 text-xs font-black text-white no-underline hover:bg-stone-800">
-            <Plus className="h-4 w-4" aria-hidden="true" /> New batch
-          </Link>
-        </div>
-      </div>
+          <Link to="/admin/inventory/batches/new" className="staff-primary"><Plus className="h-4 w-4" aria-hidden="true" /> New batch</Link>
+        </>}
+      />
 
       {error && !metrics ? (
         <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
@@ -182,7 +180,7 @@ export default function InventoryPage() {
         <>
           {error && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Latest refresh failed. Showing the last loaded inventory. {error}</div>}
 
-          <section aria-label="Inventory summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <section aria-label="Inventory summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
             <MetricCard label="Active batches" value={formatInventoryNumber(metrics?.activeBatches, { maximumFractionDigits: 0 })} icon={Boxes} />
             <MetricCard label="Available batches" value={formatInventoryNumber(metrics?.availableBatches, { maximumFractionDigits: 0 })} icon={PackageCheck} />
             <MetricCard
@@ -206,42 +204,42 @@ export default function InventoryPage() {
             />
           </section>
 
-          <form onSubmit={submitFilters} className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+          <form onSubmit={submitFilters} className="staff-panel rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4 text-stone-500" aria-hidden="true" /><h2 className="text-sm font-black text-stone-900">Find inventory</h2></div>
               {activeFilters > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-black text-amber-900">{activeFilters} active</span>}
             </div>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(13rem,1.2fr)_minmax(12rem,1fr)_minmax(10rem,.8fr)_minmax(9rem,.7fr)_minmax(10rem,.8fr)_auto]">
-              <label className="block text-xs font-bold text-stone-600">Search
-                <span className="relative mt-1.5 block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" aria-hidden="true" /><input maxLength={120} value={draftFilters.search} onChange={updateDraft('search')} placeholder="Batch, stone or lot" className="w-full rounded-lg border border-stone-300 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200" /></span>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+              <label className="block min-w-0 text-xs font-bold text-stone-600">Search
+                <span className="relative mt-1.5 block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" aria-hidden="true" /><input maxLength={120} value={draftFilters.search} onChange={updateDraft('search')} placeholder="Batch, stone or lot" className="staff-field w-full rounded-lg border border-stone-300 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200" /></span>
               </label>
-              <label className="block text-xs font-bold text-stone-600">Stone
-                <select value={draftFilters.stone} onChange={updateDraft('stone')} className="mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200">
+              <label className="block min-w-0 text-xs font-bold text-stone-600">Stone
+                <select value={draftFilters.stone} onChange={updateDraft('stone')} className="staff-field mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200">
                   <option value="">All stones</option>
                   {catalog.map((stone) => <option key={stone.slug} value={stone.slug}>{stone.name}</option>)}
                 </select>
               </label>
-              <label className="block text-xs font-bold text-stone-600">Finish
-                <input list="inventory-finishes" maxLength={120} value={draftFilters.finish} onChange={updateDraft('finish')} className="mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200" />
+              <label className="block min-w-0 text-xs font-bold text-stone-600">Finish
+                <input list="inventory-finishes" maxLength={120} value={draftFilters.finish} onChange={updateDraft('finish')} className="staff-field mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200" />
                 <datalist id="inventory-finishes">{finishOptions.map((finish) => <option key={finish} value={finish} />)}</datalist>
               </label>
-              <label className="block text-xs font-bold text-stone-600">Status
-                <select value={draftFilters.status} onChange={updateDraft('status')} className="mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200">
+              <label className="block min-w-0 text-xs font-bold text-stone-600">Status
+                <select value={draftFilters.status} onChange={updateDraft('status')} className="staff-field mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200">
                   <option value="">All statuses</option>
                   {INVENTORY_STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
                 </select>
               </label>
-              <label className="block text-xs font-bold text-stone-600">Warehouse
-                <input maxLength={120} value={draftFilters.warehouse} onChange={updateDraft('warehouse')} placeholder="Exact or partial name" className="mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200" />
+              <label className="block min-w-0 text-xs font-bold text-stone-600">Warehouse
+                <input maxLength={120} value={draftFilters.warehouse} onChange={updateDraft('warehouse')} placeholder="Exact or partial name" className="staff-field mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200" />
               </label>
               <div className="flex items-end gap-2">
-                <button type="submit" className="min-h-11 flex-1 rounded-lg bg-stone-950 px-4 text-xs font-black text-white hover:bg-stone-800">Apply</button>
-                {activeFilters > 0 && <button type="button" onClick={resetFilters} className="min-h-11 rounded-lg border border-stone-300 px-3 text-xs font-bold text-stone-600 hover:bg-stone-50">Clear</button>}
+                <button type="submit" className="staff-primary flex-1">Apply</button>
+                {activeFilters > 0 && <button type="button" onClick={resetFilters} className="staff-secondary">Clear</button>}
               </div>
             </div>
           </form>
 
-          <section className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm" aria-busy={loading}>
+          <section className="staff-panel overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm" aria-busy={loading}>
             <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3 sm:px-5">
               <div><h2 className="text-sm font-black text-stone-950">Inventory batches</h2><p className="mt-0.5 text-xs text-stone-500">{total.toLocaleString('en-IN')} matching record{total === 1 ? '' : 's'}</p></div>
               {loading && <RefreshCw className="h-4 w-4 animate-spin text-amber-700" aria-label="Refreshing" />}
@@ -254,8 +252,8 @@ export default function InventoryPage() {
               </div>
             ) : (
               <>
-                <div className="hidden overflow-x-auto lg:block">
-                  <table className="w-full border-collapse text-left">
+                <div className="staff-scroll hidden overflow-x-auto xl:block">
+                  <table className="staff-table w-full border-collapse text-left">
                     <thead className="bg-stone-50 text-[10px] font-black uppercase tracking-[0.1em] text-stone-500"><tr><th className="px-5 py-3">Batch / Stone</th><th className="px-4 py-3">Specification</th><th className="px-4 py-3">On hand</th><th className="px-4 py-3">Location</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Updated</th><th className="px-5 py-3 text-right">Action</th></tr></thead>
                     <tbody className="divide-y divide-stone-100">
                       {batches.map((batch) => {
@@ -275,7 +273,7 @@ export default function InventoryPage() {
                     </tbody>
                   </table>
                 </div>
-                <div className="divide-y divide-stone-100 lg:hidden">
+                <div className="divide-y divide-stone-100 xl:hidden">
                   {batches.map((batch) => {
                     const stone = batchStone(batch);
                     return (
