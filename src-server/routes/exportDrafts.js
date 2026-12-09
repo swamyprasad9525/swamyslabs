@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { exportLayoutFields } from '../../src/lib/exportLayoutFields.js';
+import { exportSellerFields, EXPORT_SELLER_FIELDS } from '../../src/lib/invoiceSeller.js';
+import { SELLER } from '../constants/seller.js';
 import ExportDraft from '../models/ExportDraft.js';
 import { verifyAdmin } from '../middleware/auth.js';
 import { requireDatabase } from '../config/database.js';
@@ -13,7 +15,8 @@ router.use(verifyAdmin);
 
 const exposeDraft = data => {
   const { __v: _version, ...draft } = typeof data.toObject === 'function' ? data.toObject() : data;
-  return { ...draft, totals: computeDraftTotals(draft) };
+  const sellerDefaults = Object.keys(EXPORT_SELLER_FIELDS).some(key => draft[key]) ? {} : exportSellerFields(SELLER);
+  return { ...draft, ...sellerDefaults, totals: computeDraftTotals(draft) };
 };
 
 router.get('/archive-summary', (_req, res) => res.json({
@@ -51,7 +54,7 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   const input = validateExportDraft(req.body);
   if (input.error) return res.status(400).json({ error: input.error });
-  try { return res.status(201).json({ draft: exposeDraft(await ExportDraft.create(input.value)) }); }
+  try { return res.status(201).json({ draft: exposeDraft(await ExportDraft.create({ ...input.value, ...exportSellerFields(SELLER) })) }); }
   catch { return sendError(res); }
 });
 router.get('/:id', async (req, res) => {

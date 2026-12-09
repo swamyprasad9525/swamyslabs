@@ -36,3 +36,5 @@ The staff chart counts distinct archived documents with an unambiguous document 
 ### GST invoice format used by the existing billing workflow
 
 The separate **Domestic GST** screen uses the supplied GST worksheet as its visual reference, not the example commercial export draft. The A4 printout and editable Excel output share the centered issuer heading, copy label, transport fields, separate billed-to/shipped-to blocks, six GST rate/amount columns and proprietor section. GST amounts appear in the subtotal row as in the reference. Browser **Print Invoice** can save a PDF; **Download Excel** opens the editable worksheet. Saved invoice values, numbering, tax treatment and tax calculations are unchanged. This layout is not a switch to live export GST issuance.
+
+Seller name, GSTIN and address are prefilled from the configured company billing profile; staff do not re-enter them on new invoices or export drafts. New GST records keep their seller snapshot for both PDF and Excel, and historical issued invoices are not rewritten. Buyer, shipment, IEC and tax treatment are not inferred from the company profile or from old invoices.

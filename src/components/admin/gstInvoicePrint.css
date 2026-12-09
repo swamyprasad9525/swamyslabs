@@ -150,3 +150,20 @@
   }
   .gst-sheet:not(.gst-sheet--export) .gst-sheet__sign div + div { margin-right: 44px; }
 }
+
+@media print {
+  .gst-sheet.invoice-print-root:not(.gst-sheet--export) {
+    border-top: 2px solid #000 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .gst-sheet:not(.gst-sheet--export) :is(header, table, tbody, thead, tr, td, th, dd) {
+    color: #000 !important;
+    background-color: #fff !important;
+  }
+  .gst-invoice-view,
+  .gst-invoice-view .staff-document-frame {
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+}

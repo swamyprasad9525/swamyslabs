@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import LegacyExportDraftPreview from '../../components/admin/LegacyExportDraftPreview';
 import { exportLayoutFields, exportSizeLimit } from '../../lib/exportLayoutFields';
 import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
+import { exportSellerFields, EXPORT_SELLER_FIELDS } from '../../lib/invoiceSeller';
+import useInvoiceSeller from '../../context/useInvoiceSeller';
 import { useAdmin } from '../../context/AdminContext';
 import { parseAdminJsonResponse } from '../../lib/crm';
 import {
@@ -28,6 +30,7 @@ function Editor({ id }) {
   const { authFetch } = useAdmin();
   const navigate = useNavigate();
   const { state: navigationState } = useLocation();
+  const { seller, failed: sellerFailed, retry: retrySeller } = useInvoiceSeller(!id);
   const [form, setForm] = useState(() => draftForm());
   const [showPreview, setShowPreview] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
@@ -42,6 +45,8 @@ function Editor({ id }) {
   const submitInFlight = useRef(false);
   const statusRef = useRef(null);
   const saveController = useRef(null);
+
+  const displayForm = id ? form : { ...form, ...exportSellerFields(seller) };
 
   useEffect(() => () => saveController.current?.abort(), []);
 
@@ -116,7 +121,7 @@ function Editor({ id }) {
 
   async function saveDraft(event) {
     event.preventDefault();
-    if (submitInFlight.current) return;
+    if (submitInFlight.current || (!id && !seller)) return;
     submitInFlight.current = true;
     setSaving(true);
     setSaved(false);
@@ -126,7 +131,7 @@ function Editor({ id }) {
     try {
       const response = await authFetch(id ? `${EXPORT_DRAFTS_API}/${encodeURIComponent(id)}` : EXPORT_DRAFTS_API, {
         method: id ? 'PATCH' : 'POST',
-        body: JSON.stringify(serializeDraft(form)),
+        body: JSON.stringify(serializeDraft(displayForm)),
         signal: controller.signal,
       });
       if (response.status === 401) return;
@@ -185,10 +190,13 @@ function Editor({ id }) {
             </div>
             {showPreview
               ? <button className="staff-secondary" type="button" onClick={() => switchView(false)}><Pencil size={16} aria-hidden="true" /> Back to editing</button>
-              : <button className="staff-secondary" type="button" onClick={() => switchView(true)}><Eye size={16} aria-hidden="true" /> Preview invoice layout</button>}
+              : <button className="staff-secondary" type="button" disabled={!id && !seller} onClick={() => switchView(true)}><Eye size={16} aria-hidden="true" /> Preview invoice layout</button>}
           </div>
-          {showPreview && <LegacyExportDraftPreview form={form} />}
+          {showPreview && <LegacyExportDraftPreview form={displayForm} />}
           <form onSubmit={saveDraft} className="min-w-0 space-y-5" hidden={showPreview}>
+            {!id && !seller && (sellerFailed ? (
+              <p className="staff-panel p-4 text-sm" role="alert">Could not load company details. <button type="button" className="underline" onClick={retrySeller}>Retry</button></p>
+            ) : <p className="staff-panel p-4 text-sm" role="status">Loading company details…</p>)}
             <fieldset className={`${panel} grid min-w-0 gap-4 sm:grid-cols-2`} disabled={saving}>
               <legend className="sr-only">Shipment and buyer details</legend>
               <h2 className="text-base font-bold sm:col-span-2">Shipment and buyer details</h2>
@@ -209,10 +217,10 @@ function Editor({ id }) {
               <fieldset className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2" disabled={saving}>
                 <legend className="sr-only">Exporter, shipping and print details</legend>
                 {exportLayoutFields.map(([name, label, maxLength, multiline]) => (
-                  <Field label={label} key={name}>
+                  <Field label={label} key={name} hint={!id && Object.hasOwn(EXPORT_SELLER_FIELDS, name) ? "From the company billing profile." : undefined}>
                     {multiline
-                      ? <textarea className={fieldStyle} name={name} rows={3} maxLength={maxLength} value={form[name]} onChange={change} />
-                      : <input className={fieldStyle} name={name} maxLength={maxLength} value={form[name]} onChange={change} />}
+                      ? <textarea className={fieldStyle} name={name} rows={3} maxLength={maxLength} value={displayForm[name]} readOnly={!id && Object.hasOwn(EXPORT_SELLER_FIELDS, name)} onChange={change} />
+                      : <input className={fieldStyle} name={name} maxLength={maxLength} value={displayForm[name]} readOnly={!id && Object.hasOwn(EXPORT_SELLER_FIELDS, name)} onChange={change} />}
                   </Field>
                 ))}
               </fieldset>
@@ -247,8 +255,8 @@ function Editor({ id }) {
             </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-2">
-                <button type="submit" className="staff-primary" disabled={saving}><Save size={16} aria-hidden="true" /> {saving ? 'Saving…' : 'Save draft'}</button>
-                <button type="button" className="staff-secondary" onClick={() => switchView(true)}><Eye size={16} aria-hidden="true" /> Preview layout</button>
+                <button type="submit" className="staff-primary" disabled={saving || (!id && !seller)}><Save size={16} aria-hidden="true" /> {saving ? 'Saving…' : 'Save draft'}</button>
+                <button type="button" className="staff-secondary" disabled={!id && !seller} onClick={() => switchView(true)}><Eye size={16} aria-hidden="true" /> Preview layout</button>
               </div>
               {saved && <p role="status" className="text-sm font-semibold text-emerald-800">Draft saved. No invoice was issued.</p>}
               {saveError && <p role="alert" tabIndex={-1} ref={statusRef} className="basis-full rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-900">{saveError}</p>}
