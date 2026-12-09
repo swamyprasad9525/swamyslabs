@@ -287,7 +287,7 @@ function DomesticInvoiceEditor() {
   // ── Render Preview ────────────────────────────────────────────────────────
   if (showPreview) {
     return (
-      <div className="min-h-screen bg-stone-900 font-sans">
+      <div className="gst-print-page min-h-screen bg-stone-900 font-sans">
         <div className="no-print bg-stone-950 px-6 py-4 flex items-center justify-between border-b border-stone-800 sticky top-0 z-50 shadow-xl">
           <button
             onClick={() => setShowPreview(false)}
@@ -317,10 +317,10 @@ function DomesticInvoiceEditor() {
           </div>
         )}
 
-        <div className="p-8 max-w-5xl mx-auto">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-10 border border-stone-800">
-            <p className="mb-3 text-center text-sm font-bold">DRAFT PREVIEW · Not issued. Save the invoice before printing.</p>
-            <InvoicePrint invoice={previewInvoice} />
+        <div className="gst-document-spacing px-2 py-5 sm:p-8 max-w-5xl mx-auto">
+          <div className="staff-document-frame staff-scroll overflow-x-auto bg-white rounded-2xl shadow-2xl p-2 sm:p-10 border border-stone-800" role="region" aria-label="GST invoice draft preview" tabIndex={0}>
+            <p className="no-print mb-3 text-center text-sm font-bold">DRAFT PREVIEW · Not issued. Save the invoice before printing.</p>
+            <InvoicePrint invoice={previewInvoice} draft />
           </div>
         </div>
       </div>

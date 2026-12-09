@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Printer } from 'lucide-react';
+import InvoicePrint from './InvoicePrint';
+import gstStyles from './gstInvoicePrint.css?inline';
+import gstDraftPrintStyles from './gstExportDraftPrint.css?inline';
 import './legacyExportDraftPreview.css';
 import previewStyles from './legacyExportDraftPreview.css?inline';
 import printStyles from './legacyExportDraftPrint.css?inline';
@@ -51,7 +54,7 @@ function TextBlock({ label, value, className = '' }) {
   );
 }
 
-function printPreview(paper, previousFrame, setPrintFrame) {
+function printPreview(paper, previousFrame, setPrintFrame, useGstGrid) {
   previousFrame?.remove();
   const frame = document.createElement('iframe');
   frame.title = 'Export invoice draft print layout';
@@ -74,7 +77,9 @@ function printPreview(paper, previousFrame, setPrintFrame) {
   printDocument.title = 'Export invoice draft — not for issue';
   printDocument.documentElement.lang = 'en';
   const style = printDocument.createElement('style');
-  style.textContent = `${previewStyles}\n${printStyles}`;
+  style.textContent = useGstGrid
+    ? [gstStyles, printStyles, gstDraftPrintStyles].join('\n')
+    : [previewStyles, printStyles].join('\n');
   printDocument.head.appendChild(style);
   printDocument.body.appendChild(printDocument.importNode(paper, true));
   // Force layout before handing off to the browser's print dialog. No application
@@ -98,6 +103,7 @@ function printPreview(paper, previousFrame, setPrintFrame) {
 export default function LegacyExportDraftPreview({ form }) {
   const paper = useRef(null);
   const frame = useRef(null);
+  const [layout, setLayout] = useState('gst-grid');
   const [printError, setPrintError] = useState('');
   useEffect(() => () => frame.current?.remove(), []);
   const updateFrame = (next, prior) => {
@@ -109,11 +115,26 @@ export default function LegacyExportDraftPreview({ form }) {
   const hasSubtotal = amounts.length > 0 && amounts.every(amount => amount != null);
   const subtotal = hasSubtotal ? amounts.reduce((sum, amount) => sum + amount, 0) : null;
 
+  const gstGrid = layout === 'gst-grid';
+  const gridDraft = {
+    invoiceDate: form?.invoiceDate, poNumber: form?.buyerOrderNumber,
+    transportMode: form?.preCarriage, vehicleNumber: [form?.vessel, form?.containerNumber].filter(Boolean).join(' / '),
+    placeOfSupply: form?.destinationCountry, currency,
+    seller: { name: form?.exporterName, gstin: form?.exporterGstin, address: form?.exporterAddress },
+    buyer: { name: form?.buyerName, address: form?.buyerAddress },
+    consignee: { name: form?.consigneeName, address: form?.deliveryAddress },
+    lineItems: items.map((item, index) => ({
+      description: [item.description, item.size].map(clean).filter(Boolean).join('\n'),
+      hsnCode: item.hsn, qty: decimal(item.quantity), unit: item.unit, rate: decimal(item.unitPrice), amount: amounts[index],
+    })),
+    taxableValue: subtotal, grandTotal: subtotal, amountInWords: form?.amountInWords,
+  };
+
   function handlePrint() {
     setPrintError('');
     if (!paper.current) return;
     try {
-      printPreview(paper.current, frame.current, updateFrame);
+      printPreview(paper.current, frame.current, updateFrame, gstGrid);
     } catch {
       setPrintError('Your browser could not open the draft print preview. Try again in a browser that supports printing.');
     }
@@ -126,10 +147,20 @@ export default function LegacyExportDraftPreview({ form }) {
           <h2 className="font-bold text-stone-900">Export invoice layout preview</h2>
           <p className="mt-1 text-xs leading-relaxed text-stone-600">Uses the current editor values, including unsaved edits. The PDF remains a draft.</p>
         </div>
-        <button className="staff-secondary" type="button" onClick={handlePrint}><Printer size={16} aria-hidden="true" /> Print or save draft PDF</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            Print layout
+            <select className="staff-field rounded-lg border px-2 py-2" value={layout} onChange={event => setLayout(event.target.value)}>
+              <option value="gst-grid">GST-style grid</option>
+              <option value="commercial">Commercial export layout</option>
+            </select>
+          </label>
+          <button className="staff-secondary" type="button" onClick={handlePrint}><Printer size={16} aria-hidden="true" /> Print or save draft PDF</button>
+        </div>
       </div>
       {printError && <p role="alert" className="legacy-export-preview__error">{printError}</p>}
       <div className="legacy-export-preview__viewport" tabIndex={0} aria-label="Scrollable draft layout">
+        {gstGrid ? <div ref={paper}><InvoicePrint invoice={gridDraft} draft exportDraft /></div> : (
         <div className="legacy-export-draft-paper" ref={paper}>
           <p className="legacy-draft-warning">{DRAFT_LABEL}</p>
           <h3 className="legacy-draft-sheet-title">Invoice</h3>
@@ -240,6 +271,7 @@ export default function LegacyExportDraftPreview({ form }) {
           </table>
           <p className="legacy-draft-note">{DRAFT_LABEL}. Commercial amounts are indicative and not a GST valuation.</p>
         </div>
+        )}
       </div>
     </section>
   );

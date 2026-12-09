@@ -1,0 +1,16 @@
+/* Print-iframe reset and compact GST grid; keep the draft mark on every page. */
+@page { margin: 13mm 12mm 10mm; }
+.gst-sheet, .gst-sheet * { box-sizing: border-box; }
+.gst-sheet p, .gst-sheet dl, .gst-sheet dd { margin: 0; }
+html, body { overflow: visible; }
+tr { break-inside: avoid; }
+@media print {
+  .gst-sheet__brand > div { padding-block: 2px; }
+  .gst-sheet__brand .gst-sheet__banner { padding-top: 5px; }
+  .gst-sheet__meta { padding-block: 12px 8px; }
+  .gst-sheet__parties [data-field="name"] { height: 40px; }
+  .gst-sheet__parties [data-field="address"] { height: 42px; }
+  .gst-sheet__goods .gst-sheet__blank td { height: 12px; }
+  .gst-sheet__total td, .gst-sheet__total th { height: 39px; }
+  .gst-sheet__sign div + div { margin-top: 14px; }
+}
