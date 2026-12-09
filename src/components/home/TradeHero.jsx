@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ArrowRight, ArrowUpRight, MapPin, ScanLine } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { buyerQuotePath, getBuyerMaterial } from '../../lib/buyerCatalog';
+import { useBuyerCatalog } from '../../context/BuyerCatalogContext';
+import { buyerQuotePath, getBuyerMaterial as staticMaterial } from '../../lib/buyerCatalog';
 import { Container } from '../ui/DesignPrimitives';
 
 const examples = [
@@ -11,10 +12,14 @@ const examples = [
 ];
 
 export default function TradeHero() {
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(examples[0].slug);
+  const { getListing, pending } = useBuyerCatalog();
   const [broken, setBroken] = useState(null);
-  const example = examples[selected];
-  const material = getBuyerMaterial(example.slug);
+  const available = examples.filter((example) => getListing(example.slug));
+  const example = available.find((entry) => entry.slug === selected) || available[0];
+  const material = example ? getListing(example.slug) : null;
+  const headline = material?.name === staticMaterial(example?.slug)?.name ? example?.title : material?.name;
+  const detail = headline === example?.title ? example?.detail : material?.materialFamily;
   const image = material?.images[0];
   const showImage = image && image !== broken;
 
@@ -35,19 +40,19 @@ export default function TradeHero() {
         </div>
         <figure className="min-w-0 overflow-hidden rounded-[1.15rem] border border-[#cbbda9] bg-[#f9f5ee] shadow-[0_20px_55px_-26px_#6e574c80]">
           <div className="relative isolate aspect-[1.5] overflow-hidden bg-[#344238] sm:aspect-[1.62]">
-            {showImage ? <img key={image} src={image} fetchPriority={selected === 0 ? 'high' : 'auto'} decoding="async" onError={() => setBroken(image)} alt={`${material.name} ${material.referenceMedia ? 'reference photograph' : 'product photograph'}`} className="absolute inset-0 size-full object-cover" style={{objectPosition: example.position}} />
+            {showImage ? <img key={image} src={image} fetchPriority={selected === examples[0].slug ? 'high' : 'auto'} decoding="async" onError={() => setBroken(image)} alt={`${material.name} ${material.referenceMedia ? 'reference photograph' : 'product photograph'}`} className="absolute inset-0 size-full object-cover" style={{objectPosition: example.position}} />
               : <div className="absolute inset-0 trade-stone-fallback" aria-hidden="true" />}
             <span className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full bg-[#14251e]/95 px-3 py-2 text-[.72rem] font-semibold text-white sm:left-5 sm:top-5">
-              <ScanLine size={14} aria-hidden="true" /> {showImage ? (material.referenceMedia ? 'Reference image' : 'Product photo') : 'Photo unavailable'}
+              <ScanLine size={14} aria-hidden="true" /> {showImage ? (material.referenceMedia ? 'Reference image' : 'Product photo') : (pending ? 'Loading materials…' : 'Browse the stone collection')}
             </span>
           </div>
           <figcaption className="grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5 sm:py-4">
             <div className="min-w-0" aria-live="polite">
-              <Link to={`/stones/${example.slug}`} className="inline-flex min-h-8 items-center gap-2 font-serif text-xl font-semibold leading-tight text-[#203b2e] hover:underline sm:text-2xl">{example.title}<ArrowUpRight size={15} aria-hidden="true" /></Link>
-              <p className="mt-1 text-xs text-[#536252]">{example.detail}{showImage && material.referenceMedia ? ' · Not current stock' : ''}</p>
+              <Link to={example ? `/stones/${example.slug}` : '/stones'} className="inline-flex min-h-8 items-center gap-2 font-serif text-xl font-semibold leading-tight text-[#203b2e] hover:underline sm:text-2xl">{headline || 'Explore materials'}<ArrowUpRight size={15} aria-hidden="true" /></Link>
+              <p className="mt-1 text-xs text-[#536252]">{detail}{showImage && material.referenceMedia ? ' · Not current stock' : ''}</p>
             </div>
             <div role="group" aria-label="Choose an example material" className="flex max-w-full flex-wrap gap-1.5">
-              {examples.map((entry, i) => <button type="button" key={entry.slug} aria-pressed={i === selected} onClick={() => {setSelected(i); setBroken(null);}} className="trade-material-switch">{entry.label}</button>)}
+              {available.map((entry) => <button type="button" key={entry.slug} aria-pressed={entry.slug === example.slug} onClick={() => {setSelected(entry.slug); setBroken(null);}} className="trade-material-switch">{entry.label}</button>)}
             </div>
           </figcaption>
         </figure>

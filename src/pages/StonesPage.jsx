@@ -12,7 +12,7 @@ import {
 import SEO from '../components/SEO';
 import { ActionLink, Container, Eyebrow } from '../components/ui/DesignPrimitives';
 import { filterStones, searchStones, sortStones } from '../lib/catalog';
-import { buyerMaterials } from '../lib/buyerCatalog';
+import { useBuyerCatalog } from '../context/BuyerCatalogContext';
 
 const readValues = value => {
   const values = Array.isArray(value) ? value : value ? [value] : [];
@@ -42,7 +42,7 @@ const FILTER_LABELS = {
 };
 
 export default function StonesPage() {
-  const stones = buyerMaterials;
+  const { items: stones, pending } = useBuyerCatalog();
   const options = useMemo(() => getFilterOptions(stones), [stones]);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -188,7 +188,7 @@ export default function StonesPage() {
                 </div>
               )}
 
-              {results.length > 0 ? (
+              {pending ? <p className="mt-8" role="status">Loading materials…</p> : results.length > 0 ? (
                 <div className="mt-8 grid grid-cols-1 gap-x-5 gap-y-12 sm:grid-cols-2 xl:grid-cols-3 xl:gap-x-7 xl:gap-y-16">
                   {results.map(stone => (
                     <StoneCard key={stone.id} stone={stone} />

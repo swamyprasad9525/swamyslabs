@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   ArrowUpRight,
   Boxes,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   LogOut,
   Menu,
   Plus,
+  Tags,
   Users,
   X,
 } from 'lucide-react';
@@ -27,7 +29,14 @@ const NAV_GROUPS = [
       { label: 'Customers', path: '/admin/customers', icon: Users },
     ],
   },
-  { label: 'Operations', items: [{ label: 'Inventory', path: '/admin/inventory', icon: Boxes }] },
+  { label: 'Operations', items: [
+    { label: 'Products', path: '/admin/products', icon: Tags },
+    { label: 'Inventory', path: '/admin/inventory', icon: Boxes },
+  ] },
+  { label: 'Exports', items: [
+    { label: 'Export invoice drafts', path: '/admin/export-drafts', icon: FileText },
+    { label: 'Export archive summary', path: '/admin/export-archive', icon: Archive },
+  ] },
   {
     label: 'Domestic GST',
     items: [

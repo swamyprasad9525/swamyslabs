@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { BuyerCatalogProvider } from '../../context/BuyerCatalogContext';
 import CartDrawer from '../CartDrawer';
 import PublicAnalytics from '../common/PublicAnalytics';
 import ScrollToTop from '../common/ScrollToTop';
@@ -17,6 +18,7 @@ export default function PublicLayout() {
   }, [location.hash, location.pathname]);
 
   return (
+    <BuyerCatalogProvider>
     <div className="min-h-screen overflow-x-hidden bg-[var(--color-background)] text-[var(--color-text-primary)] selection:bg-stone-900 selection:text-white">
       <ScrollToTop />
       <PublicAnalytics />
@@ -25,5 +27,6 @@ export default function PublicLayout() {
       <PublicFooter />
       <CartDrawer />
     </div>
+    </BuyerCatalogProvider>
   );
 }

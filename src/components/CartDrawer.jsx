@@ -1,4 +1,4 @@
-import { getBuyerMaterial } from '../lib/buyerCatalog';
+import { useBuyerCatalog } from '../context/BuyerCatalogContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Layers3, Minus, Plus, Trash2, X } from 'lucide-react';
@@ -16,6 +16,12 @@ export default function CartDrawer() {
         removeFromCart,
         updateQuantity,
     } = useCart();
+    const { getListing, pending } = useBuyerCatalog();
+    const currentItems = useMemo(() => cartItems.map((item) => {
+        const current = getListing(item.slug);
+        return { ...item, name: current?.name || item.name, materialFamily: current?.materialFamily || item.materialFamily, image: current?.images?.[0] || null, unavailable: !pending && !current };
+    }), [cartItems, getListing, pending]);
+    const quoteBlocked = pending || currentItems.some((item) => item.unavailable);
     const [isEnquiryOpen, setIsEnquiryOpen] = useState(false);
     const dialogRef = useRef(null);
     const closeButtonRef = useRef(null);
@@ -57,15 +63,15 @@ export default function CartDrawer() {
     }, [isCartOpen, setIsCartOpen]);
 
     const enquiryProduct = useMemo(() => {
-        const summary = cartItems.map(item => `${item.name} — quantity ${item.quantity}`).join('\n');
+        const summary = currentItems.map(item => `${item.name} — quantity ${item.quantity}`).join('\n');
         return {
-            name: `Project Selection (${cartItems.length} materials)`,
-            materialType: cartItems.map(item => item.materialFamily).filter(Boolean).join(', '),
-            quantity: cartItems.reduce((total, item) => total + item.quantity, 0).toString(),
+            name: `Project Selection (${currentItems.length} materials)`,
+            materialType: currentItems.map(item => item.materialFamily).filter(Boolean).join(', '),
+            quantity: currentItems.reduce((total, item) => total + item.quantity, 0).toString(),
             message: summary ? `Selected materials:\n${summary}` : '',
             canonicalPath: '/stones',
             crmSource: 'PROJECT_SELECTION',
-            materialSelections: cartItems.map(item => ({
+            materialSelections: currentItems.map(item => ({
                 stoneId: item.stoneId || item.id,
                 stoneSlug: item.slug || '',
                 stoneName: item.name,
@@ -75,9 +81,10 @@ export default function CartDrawer() {
                 quantity: item.quantity,
             })),
         };
-    }, [cartItems]);
+    }, [currentItems]);
 
     const openEnquiry = () => {
+        if (quoteBlocked) return;
         setIsCartOpen(false);
         setIsEnquiryOpen(true);
     };
@@ -128,10 +135,10 @@ export default function CartDrawer() {
                                     </div>
                                 ) : (
                                     <ul className="divide-y divide-[var(--color-border)]">
-                                        {cartItems.map(item => (
+                                        {currentItems.map(item => (
                                             <li key={item.id} className="grid grid-cols-[88px_1fr] gap-4 py-6 first:pt-0">
                                                 <div className="aspect-square overflow-hidden bg-stone-200">
-                                                    {getBuyerMaterial(item.slug)?.images?.[0] && <img src={getBuyerMaterial(item.slug).images[0]} alt="" width="176" loading="lazy" height="176" className="h-full w-full object-cover" />}
+                                                    {item.image && <img src={item.image} alt="" width="176" loading="lazy" height="176" className="h-full w-full object-cover" />}
                                                 </div>
                                                 <div className="min-w-0">
                                                     <div className="flex items-start justify-between gap-3">
@@ -143,6 +150,7 @@ export default function CartDrawer() {
                                                             <Trash2 size={17} />
                                                         </button>
                                                     </div>
+                                                    {item.unavailable && <p className="mt-2 text-xs font-semibold text-amber-800">No longer listed. Remove this material to quote the rest.</p>}
                                                     {(item.finish || item.thickness) && <p className="mt-2 text-xs text-stone-500">{[item.finish, item.thickness].filter(Boolean).join(' · ')}</p>}
                                                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                                                         <div className="flex h-11 items-center border border-stone-300" aria-label={`Quantity for ${item.name}`}>
@@ -150,7 +158,7 @@ export default function CartDrawer() {
                                                             <span className="min-w-10 text-center text-sm font-semibold" aria-live="polite">{item.quantity}</span>
                                                             <button type="button" onClick={() => updateQuantity(item.id, item.quantity + 1)} className="grid h-full w-11 place-items-center hover:bg-stone-100" aria-label={`Increase ${item.name} quantity`}><Plus size={14} /></button>
                                                         </div>
-                                                        {item.slug && (
+                                                        {item.slug && !item.unavailable && (
                                                             <div className="flex flex-wrap justify-end gap-x-4">
                                                                 <Link to={`/project-planner?stone=${encodeURIComponent(item.slug)}`} onClick={() => setIsCartOpen(false)} className="inline-flex min-h-11 items-center gap-2 text-xs font-bold uppercase tracking-[.12em] text-[var(--color-brand)] hover:text-stone-950">Plan This Stone <ArrowUpRight size={15} /></Link>
                                                                 <Link to={`/stones/${item.slug}`} onClick={() => setIsCartOpen(false)} className="inline-flex min-h-11 items-center gap-2 text-xs font-bold uppercase tracking-[.12em] text-stone-700 hover:text-[var(--color-brand)]">View Stone <ArrowUpRight size={15} /></Link>
@@ -167,7 +175,7 @@ export default function CartDrawer() {
                             {cartItems.length > 0 && (
                                 <footer className="border-t border-[var(--color-border)] bg-stone-100/70 px-5 py-6 sm:px-8">
                                     <p className="text-sm leading-6 text-stone-600">Final finish, dimensions, availability and commercial terms are confirmed during quotation.</p>
-                                    <button type="button" onClick={openEnquiry} className="action-link mt-5 w-full border-[var(--color-brand)] bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)]">Request Quote</button>
+                                    <button type="button" onClick={openEnquiry} disabled={quoteBlocked} className="action-link mt-5 w-full border-[var(--color-brand)] bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)] disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Checking materials…' : 'Request Quote'}</button>
                                 </footer>
                             )}
                         </motion.aside>
@@ -175,7 +183,7 @@ export default function CartDrawer() {
                 )}
             </AnimatePresence>
 
-            <EnquiryForm isOpen={isEnquiryOpen} onClose={() => setIsEnquiryOpen(false)} product={enquiryProduct} />
+            <EnquiryForm isOpen={isEnquiryOpen && !quoteBlocked} onClose={() => setIsEnquiryOpen(false)} product={enquiryProduct} />
         </>
     );
 }

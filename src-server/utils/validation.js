@@ -470,8 +470,8 @@ export function parseInvoiceListQuery(query) {
 
 export function validateInvoiceInput(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'Invalid request.' };
-  if (!body.buyer?.name || typeof body.buyer.name !== 'string' || body.buyer.name.trim().length > 160) return { error: 'A valid buyer name is required.' };
-  if (!body.consignee?.name || typeof body.consignee.name !== 'string' || body.consignee.name.trim().length > 160) return { error: 'A valid consignee name is required.' };
+  if (!body.buyer?.name || typeof body.buyer.name !== 'string' || !body.buyer.name.trim() || body.buyer.name.trim().length > 160) return { error: 'A valid buyer name is required.' };
+  if (!body.consignee?.name || typeof body.consignee.name !== 'string' || !body.consignee.name.trim() || body.consignee.name.trim().length > 160) return { error: 'A valid consignee name is required.' };
   if (!Array.isArray(body.lineItems) || body.lineItems.length < 1 || body.lineItems.length > 100) return { error: 'Between 1 and 100 line items are required.' };
   if (body.invoiceDate && Number.isNaN(Date.parse(body.invoiceDate))) return { error: 'Invoice date is invalid.' };
   if (body.notes != null && (typeof body.notes !== 'string' || body.notes.length > 3000)) return { error: 'Notes must be 3000 characters or fewer.' };

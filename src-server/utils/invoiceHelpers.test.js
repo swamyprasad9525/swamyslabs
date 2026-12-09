@@ -21,6 +21,9 @@ describe('invoice helpers', () => {
   it('derives Indian financial years and counter keys', () => {
     expect(getFY('2026-03-31T12:00:00Z')).toBe('2025-26');
     expect(getFY('2026-04-01T12:00:00Z')).toBe('2026-27');
+    expect(getFY('2026-04-01')).toBe('2026-27');
+    expect(getFY('2026-03-31T18:30:00Z')).toBe('2026-27');
+    expect(getFY('2026-03-31T18:29:59Z')).toBe('2025-26');
     expect(counterKey('2026-27')).toBe('invoices_2026-27');
   });
 });

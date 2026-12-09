@@ -6,7 +6,8 @@ import MaterialPreview from '../components/planner/MaterialPreview';
 import PlannerSummary from '../components/planner/PlannerSummary';
 import SEO from '../components/SEO';
 import { Container, Eyebrow, Section } from '../components/ui/DesignPrimitives';
-import { buyerMaterials, getBuyerMaterial } from '../lib/buyerCatalog';
+import { useBuyerCatalog } from '../context/BuyerCatalogContext';
+import { getBuyerMaterial as seededMaterial } from '../lib/buyerCatalog';
 import {
   MAX_PLANNING_ALLOWANCE_PERCENT,
   MAX_PROJECT_AREA_SQ_FT,
@@ -22,7 +23,6 @@ import {
 
 const STORAGE_KEY = 'swamy-slabs:project-planner:v1';
 const WHATSAPP_NUMBER = '919381260584';
-const catalog = buyerMaterials;
 
 const numberFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 2,
@@ -216,10 +216,12 @@ function buildWhatsAppUrl(context) {
 export default function ProjectPlannerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const querySlug = searchParams.get('stone');
+  const { items: catalog, findMaterial: getBuyerMaterial, pending } = useBuyerCatalog();
   const [planner, setPlanner] = useState(() => {
     const stored = readStoredState();
-    const queryStone = querySlug ? getBuyerMaterial(querySlug) : null;
-    const storedStone = getBuyerMaterial(stored.stoneSlug);
+    const resolve = (slug) => pending ? seededMaterial(slug) : getBuyerMaterial(slug);
+    const queryStone = querySlug ? resolve(querySlug) : null;
+    const storedStone = resolve(stored.stoneSlug);
     const initialStone = querySlug ? queryStone : storedStone;
     const baseState = queryStone && queryStone.slug !== stored.stoneSlug
       ? { ...stored, stoneSlug: queryStone.slug, finish: null, thickness: null, application: null }
@@ -229,18 +231,15 @@ export default function ProjectPlannerPage() {
   const [isEnquiryOpen, setIsEnquiryOpen] = useState(false);
 
   useEffect(() => {
-    if (!querySlug) return;
-    const queryStone = getBuyerMaterial(querySlug);
-
-    if (!queryStone && planner.stoneSlug) {
-      setPlanner((current) => reconcileStoneFields(current, null, true));
-      return;
-    }
-
-    if (queryStone && queryStone.slug !== planner.stoneSlug) {
-      setPlanner((current) => reconcileStoneFields(current, queryStone, true));
-    }
-  }, [planner.stoneSlug, querySlug]);
+    if (pending) return;
+    const preferredSlug = querySlug || planner.stoneSlug;
+    if (!preferredSlug) return;
+    const stone = getBuyerMaterial(preferredSlug);
+    setPlanner((current) => {
+      const next = editableState(reconcileStoneFields(current, stone, current.stoneSlug !== stone?.slug));
+      return ['stoneSlug', 'finish', 'thickness', 'application'].every((field) => next[field] === current[field]) ? current : next;
+    });
+  }, [getBuyerMaterial, pending, planner.stoneSlug, querySlug]);
 
   useEffect(() => {
     try {
@@ -321,7 +320,7 @@ export default function ProjectPlannerPage() {
         },
       },
     };
-  }, [planner]);
+  }, [getBuyerMaterial, planner]);
 
   const {
     selectedStone,
@@ -401,7 +400,8 @@ export default function ProjectPlannerPage() {
                   Material
                   <select
                     id="planner-stone"
-                    value={planner.stoneSlug}
+                    disabled={pending}
+                    value={selectedStone?.slug || ''}
                     onChange={(event) => selectStone(event.target.value)}
                     className="min-h-12 w-full border border-stone-300 bg-white px-4 font-normal text-stone-900 outline-none"
                   >
