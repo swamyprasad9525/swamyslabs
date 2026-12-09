@@ -32,7 +32,7 @@ export default function InvoicePrint({ invoice, draft = false, exportDraft = fal
     </tr>
   );
   return (
-    <article className="invoice-print-root gst-sheet" aria-label={exportDraft ? "Export invoice draft in GST grid layout" : "GST invoice layout"}>
+    <article className={exportDraft ? "invoice-print-root gst-sheet gst-sheet--export" : "invoice-print-root gst-sheet"} aria-label={exportDraft ? "Export invoice draft in GST grid layout" : "GST invoice layout"}>
       {draft && <p className="gst-sheet__draft">{draftLabel}</p>}
       <header className="gst-sheet__brand">
         <div className="gst-sheet__banner"><strong>{printTitle}</strong><span>{draft ? '' : gstCopyLabel(invoice.copyType)}</span></div>
