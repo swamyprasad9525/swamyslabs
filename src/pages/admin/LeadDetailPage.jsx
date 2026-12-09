@@ -318,13 +318,13 @@ export default function LeadDetailPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="staff-page-heading flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <Link to="/admin/crm" className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 hover:text-stone-950">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> CRM pipeline
           </Link>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-black tracking-tight text-stone-950 sm:text-3xl">{lead.leadNumber}</h1>
+            <h1 className="staff-display staff-page-title">{lead.leadNumber}</h1>
             <span className={`rounded-full border px-3 py-1 text-xs font-black ${STAGE_STYLES[lead.stage] || 'border-stone-200 bg-stone-50 text-stone-700'}`}>
               {labelLeadStage(lead.stage)}
             </span>

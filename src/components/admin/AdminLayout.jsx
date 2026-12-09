@@ -16,6 +16,7 @@ import {
 import { Helmet } from 'react-helmet-async';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAdmin } from '../../context/AdminContext';
+import './workspace.css';
 
 const NAV_GROUPS = [
   {
@@ -59,8 +60,8 @@ function SidebarLink({ item, onNavigate, selected }) {
       className={({ isActive }) => [
         'group flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-semibold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300',
         isActive || selected
-          ? 'border-amber-300/20 bg-amber-200/10 text-amber-100'
-          : 'border-transparent text-stone-300 hover:bg-white/8 hover:text-white',
+          ? 'border-amber-200/25 bg-[#ebd6ad] text-[#252d23]'
+          : 'border-transparent text-stone-200 hover:bg-white/8 hover:text-white',
       ].join(' ')}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -147,7 +148,8 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="admin-shell min-h-screen bg-[#f5f3ef] font-sans text-stone-900">
+    <div className="admin-shell staff-workspace min-h-screen font-sans">
+      <a href="#admin-main-content" className="no-print sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3">Skip admin navigation</a>
       <Helmet>
         <title>{sectionLabel} | Swamy Slabs Operations</title>
         <meta name="robots" content="noindex, nofollow" />
@@ -168,11 +170,11 @@ export default function AdminLayout() {
         aria-label="Admin navigation"
         role={mobileOpen ? 'dialog' : undefined}
         aria-modal={mobileOpen ? true : undefined}
-        className={`no-print fixed inset-y-0 left-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col border-r border-white/10 bg-[#1d241e] text-white shadow-xl transition-transform duration-200 ease-out motion-reduce:transition-none md:visible md:translate-x-0 md:shadow-none ${
+        className={`staff-nav no-print fixed inset-y-0 left-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col border-r border-[#38443a] text-white shadow-xl transition-transform duration-200 ease-out motion-reduce:transition-none md:visible md:translate-x-0 md:shadow-none ${
           mobileOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
-        <div className="flex min-h-20 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4">
+        <div className="flex min-h-20 shrink-0 items-center justify-between gap-2 border-b border-white/12 px-4">
           <Link
             to="/admin/dashboard"
             onClick={finishNavigation}
@@ -182,7 +184,7 @@ export default function AdminLayout() {
               <Layers3 className="size-5" aria-hidden="true" />
             </span>
             <span>
-              <span className="block text-sm font-bold tracking-tight">Swamy Slabs</span>
+              <span className="staff-display block text-lg leading-tight">Swamy Slabs</span>
               <span className="block text-[10px] font-medium uppercase tracking-[.18em] text-stone-300">Operations</span>
             </span>
           </Link>
@@ -224,7 +226,7 @@ export default function AdminLayout() {
           <button
             type="button"
             onClick={handleLogout}
-            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-stone-300 hover:bg-white/8 hover:text-white"
+            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-stone-200 hover:bg-white/8 hover:text-white"
           >
             <LogOut className="size-4" aria-hidden="true" />
             Sign out
@@ -233,7 +235,7 @@ export default function AdminLayout() {
       </aside>
 
       <div ref={shellRef} className="admin-shell__main min-h-screen md:pl-64">
-        <header className="no-print sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-[#e5e0d6] bg-[#fbfaf7]/95 px-4 backdrop-blur sm:px-6">
+        <header className="no-print sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-[#e4ded2] bg-[#fffdfa]/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               ref={menuButtonRef}
@@ -247,7 +249,7 @@ export default function AdminLayout() {
               <Menu className="size-5" aria-hidden="true" />
             </button>
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
-              <Link to="/admin/dashboard" className="hidden shrink-0 font-medium text-stone-600 no-underline hover:underline sm:inline">Operations</Link>
+              <Link to="/admin/dashboard" className="hidden shrink-0 font-medium text-stone-600 no-underline hover:underline sm:inline">Workspace</Link>
               <ChevronRight aria-hidden="true" className="hidden size-3 shrink-0 text-stone-500 sm:block" />
               <span aria-current="page" className="truncate font-semibold text-stone-950">{sectionLabel}</span>
             </nav>
@@ -255,7 +257,7 @@ export default function AdminLayout() {
 
           <span className="flex shrink-0 items-center gap-2 rounded-md border border-[#e3ded4] bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700">
             <span className="size-1.5 rounded-full bg-[#4c6b54]" aria-hidden="true" />
-            Staff workspace
+            <span className="hidden min-[380px]:inline">Staff workspace</span><span className="min-[380px]:hidden">Staff</span>
           </span>
         </header>
 

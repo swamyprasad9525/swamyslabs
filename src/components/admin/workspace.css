@@ -1,0 +1,182 @@
+/* Internal workspace tokens. The public catalogue and invoice print are separate. */
+.staff-workspace,
+.staff-login {
+  --staff-bg: #f7f5f0;
+  --staff-panel: #fffdfa;
+  --staff-rule: #e4ded2;
+  --staff-ink: #222820;
+  --staff-muted: #615f55;
+  --staff-moss: #31473a;
+  --staff-moss-dark: #25382d;
+  --staff-sand: #f2e9d8;
+  --staff-brass: #795527;
+  --staff-focus: #886337;
+  color: var(--staff-ink);
+  background: var(--staff-bg);
+}
+
+@media screen {
+  :is(.staff-workspace, .staff-login) :is(a, button, input, select, textarea, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--staff-focus);
+    outline-offset: 3px;
+  }
+  .staff-workspace .staff-nav :is(a, button):focus-visible,
+  .staff-login .staff-login-banner :is(a, button):focus-visible {
+    outline-color: #efcf95;
+  }
+
+  .staff-workspace :is(h1, h2, h3, h4):not(.staff-display) {
+    font-family: inherit;
+  }
+
+  .staff-workspace .staff-display,
+  .staff-login .staff-display {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-weight: 600;
+    letter-spacing: -.035em;
+  }
+
+  .staff-nav,
+  .staff-login-banner {
+    background: #202c24;
+    background-image: linear-gradient(152deg, #304235, #202c24 54%);
+  }
+
+  .staff-page-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.125rem 1.5rem;
+    border-bottom: 1px solid var(--staff-rule);
+    padding-block-end: 1.125rem;
+  }
+
+  .staff-section-label {
+    color: var(--staff-brass);
+    font-size: .69rem;
+    font-weight: 750;
+    letter-spacing: .13em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .staff-page-context {
+    display: flex;
+    min-width: 0;
+    align-items: start;
+    gap: .875rem;
+  }
+
+  .staff-page-mark {
+    display: grid;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    background: #ede9da;
+    border: 1px solid #e1d9c3;
+    border-radius: .78rem;
+    color: var(--staff-moss);
+  }
+
+  .staff-page-title {
+    color: var(--staff-ink);
+    font-size: clamp(1.85rem, 2.7vw, 2.45rem);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
+  .staff-description {
+    margin-top: .425rem;
+    max-width: 60ch;
+    color: var(--staff-muted);
+    font-size: .875rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+
+  .staff-workspace .staff-panel {
+    min-width: 0;
+    border-color: var(--staff-rule);
+    background: var(--staff-panel);
+    border-radius: .85rem;
+    box-shadow: 0 3px 18px rgb(46 37 23 / 4%);
+  }
+
+  .staff-workspace .staff-table thead {
+    background: #f4f1e8;
+    color: #575c4d;
+  }
+
+  .staff-workspace .staff-field {
+    min-width: 0;
+    min-height: 2.75rem;
+    background: #fffefa;
+    border-color: #dcd6c9;
+  }
+
+  .staff-primary,
+  .staff-secondary {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    border: 1px solid transparent;
+    border-radius: .6rem;
+    padding: .55rem .875rem;
+    font-size: .8125rem;
+    font-weight: 650;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    transition: background-color .18s, border-color .18s;
+  }
+
+  .staff-primary {
+    color: #fffdf5;
+    background: var(--staff-moss);
+  }
+  .staff-primary:hover {
+    background: var(--staff-moss-dark);
+  }
+
+  .staff-secondary {
+    background: var(--staff-panel);
+    border-color: #ddd6c8;
+    color: #303a31;
+  }
+  .staff-secondary:hover {
+    background: #f0eee4;
+    border-color: #c9c5b7;
+  }
+
+  :is(.staff-primary, .staff-secondary):disabled {
+    opacity: .65;
+    cursor: not-allowed;
+  }
+
+  .staff-workspace .staff-scroll {
+    --staff-scroll-gap: .75rem;
+    scrollbar-color: #bbb2a0 #efebe3;
+    scrollbar-width: thin;
+  }
+
+  @media (max-width: 639px) {
+    .staff-page-mark {
+      width: 2.35rem;
+      height: 2.35rem;
+      border-radius: .65rem;
+    }
+    .staff-page-context {
+      gap: .65rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.staff-workspace, .staff-login) :is(.animate-spin, .animate-pulse) {
+      animation: none;
+    }
+  }
+}

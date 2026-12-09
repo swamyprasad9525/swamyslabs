@@ -278,6 +278,11 @@ describe('inventory adjustments and transfers', () => {
       models,
     });
 
+    expect(models.InventoryBatchModel.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.any(Array),
+      expect.objectContaining({ updatePipeline: true, returnDocument: 'after' }),
+    );
     expect(result.batch.quantity.currentCount).toBe(12);
     expect(models.InventoryMovementModel.create).toHaveBeenCalledWith(expect.objectContaining({
       type: 'ADJUSTMENT_IN',
@@ -406,6 +411,11 @@ describe('individual slab inventory', () => {
       slab: SLAB_ID,
       quantityDelta: 1,
     }));
+    expect(models.InventoryBatchModel.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.any(Array),
+      expect.objectContaining({ updatePipeline: true, returnDocument: 'after' }),
+    );
     expect(result.slab.slabNumber).toBe('SLB-2026-0001');
   });
 

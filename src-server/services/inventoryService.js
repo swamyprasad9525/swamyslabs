@@ -768,7 +768,7 @@ async function adjustBatchMode({
   const updatedBatch = await models.InventoryBatchModel.findOneAndUpdate(
     filter,
     batchBalancePipeline(adjustment.quantityDelta, adjustment.areaDelta, actor),
-    { new: true, session: session || undefined },
+    { returnDocument: 'after', updatePipeline: true, session: session || undefined },
   );
   if (!updatedBatch) {
     throw new InventoryError('Adjustment would make inventory negative or the batch changed concurrently.', 409);
@@ -834,7 +834,7 @@ async function adjustIndividualSlabMode({
   const updatedBatch = await models.InventoryBatchModel.findOneAndUpdate(
     batchFilter,
     batchBalancePipeline(sign, sign * area, actor),
-    { new: true, session: session || undefined },
+    { returnDocument: 'after', updatePipeline: true, session: session || undefined },
   );
   if (!updatedBatch) {
     throw new InventoryError('Adjustment would make inventory negative or the batch changed concurrently.', 409);
@@ -1111,7 +1111,7 @@ export async function createInventorySlab({
     const updatedBatch = await models.InventoryBatchModel.findOneAndUpdate(
       { _id: batch._id, inventoryMode: 'INDIVIDUAL_SLAB', status: { $ne: 'ARCHIVED' } },
       batchBalancePipeline(1, area, authenticatedActor, { receipt: true }),
-      { new: true, session: activeSession || undefined },
+      { returnDocument: 'after', updatePipeline: true, session: activeSession || undefined },
     );
     if (!updatedBatch) throw new InventoryError('Batch changed concurrently. Try again.', 409);
 

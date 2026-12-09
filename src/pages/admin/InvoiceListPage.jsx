@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAdmin } from '../../context/AdminContext';
+import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
 import { 
   FileText, Plus, Search, Calendar, RefreshCw, Eye, Download, 
-  IndianRupee, TrendingUp, Layers, CheckCircle2, AlertCircle
+  IndianRupee, TrendingUp, Layers, AlertCircle
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -24,9 +25,8 @@ export default function InvoiceListPage() {
   const [total, setTotal]         = useState(0);
   const [page, setPage]           = useState(1);
   const [pages, setPages]         = useState(1);
-  const [search, setSearch]       = useState('');
-  const [from, setFrom]           = useState('');
-  const [to, setTo]               = useState('');
+  const [filters, setFilters]     = useState({ search: '', from: '', to: '' });
+  const [draft, setDraft]         = useState({ search: '', from: '', to: '' });
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState('');
   const [dlLoading, setDlLoading] = useState(null);
@@ -36,12 +36,11 @@ export default function InvoiceListPage() {
     setError('');
     try {
       const params = new URLSearchParams({ page, limit: 15 });
-      if (search) params.set('search', search);
-      if (from)   params.set('from', from);
-      if (to)     params.set('to', to);
+      for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value);
 
       const res = await authFetch(`/api/invoices?${params}`);
       if (res.status === 401) { logout(); return; }
+      if (!res.ok) throw new Error('Invoice records could not be loaded');
       const data = await res.json();
       setInvoices(data.invoices || []);
       setTotal(data.total || 0);
@@ -51,20 +50,20 @@ export default function InvoiceListPage() {
     } finally {
       setLoading(false);
     }
-  }, [authFetch, logout, page, search, from, to]);
+  }, [authFetch, logout, page, filters]);
 
   useEffect(() => { fetchInvoices(); }, [fetchInvoices]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     setPage(1);
-    fetchInvoices();
+    setFilters({ ...draft, search: draft.search.trim() });
   };
 
   const handleReset = () => {
-    setSearch('');
-    setFrom('');
-    setTo('');
+    const empty = { search: '', from: '', to: '' };
+    setDraft(empty);
+    setFilters(empty);
     setPage(1);
   };
 
@@ -72,6 +71,7 @@ export default function InvoiceListPage() {
     setDlLoading(id);
     try {
       const res = await authFetch(`/api/invoices/${id}/excel`);
+      if (res.status === 401) return;
       if (!res.ok) { throw new Error('Export failed'); }
       const blob = await res.blob();
       const url  = URL.createObjectURL(blob);
@@ -88,46 +88,31 @@ export default function InvoiceListPage() {
   };
 
   // Compute stats on currently loaded page/total
-  const totalRevenueOnPage = invoices.reduce((sum, inv) => sum + (inv.grandTotal || 0), 0);
+  const totalRevenueOnPage = invoices.reduce((sum, inv) => sum + (Number(inv.grandTotal) || 0), 0);
   const igstCount = invoices.filter(i => i.taxType === 'IGST').length;
   const cgstCount = invoices.filter(i => i.taxType === 'CGST_SGST').length;
   const avgInvoiceValue = invoices.length > 0 ? totalRevenueOnPage / invoices.length : 0;
 
   return (
-    <div className="min-h-screen bg-stone-100 font-sans selection:bg-amber-400 selection:text-stone-950 pb-16">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-6">
-        
-        {/* Title Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight flex items-center gap-2.5">
-              <span>GST Invoices Dashboard</span>
-              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-stone-900 text-amber-400 shadow-sm">
-                {total} Total
-              </span>
-            </h1>
-            <p className="text-xs text-stone-500 font-medium mt-1">
-              Manage, search, preview, print, and export official GST E-Waybill invoices.
-            </p>
-          </div>
-
-          <Link
-            id="new-invoice-btn"
-            to="/admin/invoices/new"
-            className="bg-stone-950 hover:bg-stone-800 text-amber-400 border border-stone-800 px-5 py-3 rounded-2xl text-xs font-black tracking-wide inline-flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl active:scale-95 no-underline"
-          >
-            <Plus className="w-4 h-4 text-amber-400" />
-            <span>Create New Invoice</span>
-          </Link>
-        </div>
+    <div className="mx-auto w-full max-w-7xl pb-8">
+      <div className="space-y-6">
+        <WorkspacePageHeading
+          label="Accounting · domestic GST"
+          title="GST Invoices Dashboard"
+          description="Manage domestic GST invoices. Search records, print a document or download Excel."
+          icon={FileText}
+          actions={<Link id="new-invoice-btn" to="/admin/invoices/new" className="staff-primary">
+            <Plus className="size-4" aria-hidden="true" /> Create New Invoice
+          </Link>}
+        />
 
         {/* ── KPI METRICS CARDS ─────────────────────────────────────────────── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
           
           {/* Tile 1: Total Revenue */}
-          <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm flex items-center justify-between transition-all hover:shadow-md">
+          <div className="staff-panel flex items-start justify-between gap-2 border border-stone-200 p-4">
             <div>
-              <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Page Revenue</div>
+              <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Value on this page</div>
               <div className="text-xl sm:text-2xl font-black text-stone-900 mt-1 font-mono">
                 ₹{fmt(totalRevenueOnPage)}
               </div>
@@ -135,29 +120,27 @@ export default function InvoiceListPage() {
                 From {invoices.length} invoices on page
               </div>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
+            <div className="staff-page-mark">
               <IndianRupee className="w-6 h-6" />
             </div>
           </div>
 
           {/* Tile 2: Total Invoices */}
-          <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm flex items-center justify-between transition-all hover:shadow-md">
+          <div className="staff-panel flex items-start justify-between gap-2 border border-stone-200 p-4">
             <div>
-              <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Invoices Issued</div>
+              <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Matching invoices</div>
               <div className="text-xl sm:text-2xl font-black text-stone-900 mt-1">
                 {total} Records
               </div>
-              <div className="text-[10px] text-emerald-600 font-bold mt-1 flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" /> System synchronized
-              </div>
+              <div className="mt-1 text-xs text-stone-600">Across all pages of this search</div>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+            <div className="staff-page-mark">
               <FileText className="w-6 h-6" />
             </div>
           </div>
 
           {/* Tile 3: Tax Type Breakdown */}
-          <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm flex items-center justify-between transition-all hover:shadow-md">
+          <div className="staff-panel flex items-start justify-between gap-2 border border-stone-200 p-4">
             <div>
               <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Tax Split (Page)</div>
               <div className="text-sm font-bold text-stone-900 mt-1 flex items-center gap-2">
@@ -172,23 +155,23 @@ export default function InvoiceListPage() {
                 Inter-state vs Intra-state
               </div>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600">
+            <div className="staff-page-mark">
               <Layers className="w-6 h-6" />
             </div>
           </div>
 
           {/* Tile 4: Avg Invoice Value */}
-          <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm flex items-center justify-between transition-all hover:shadow-md">
+          <div className="staff-panel flex items-start justify-between gap-2 border border-stone-200 p-4">
             <div>
-              <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Average Ticket</div>
+              <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Average invoice value</div>
               <div className="text-xl sm:text-2xl font-black text-stone-900 mt-1 font-mono">
                 ₹{fmt(avgInvoiceValue)}
               </div>
               <div className="text-[10px] text-stone-400 font-medium mt-1">
-                Average value per invoice
+                Based on the invoices on this page
               </div>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
+            <div className="staff-page-mark">
               <TrendingUp className="w-6 h-6" />
             </div>
           </div>
@@ -196,50 +179,50 @@ export default function InvoiceListPage() {
         </div>
 
         {/* ── SEARCH & FILTER TOOLBAR ───────────────────────────────────────── */}
-        <form onSubmit={handleSearch} className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200 flex flex-wrap items-end gap-3">
+        <form onSubmit={handleSearch} className="staff-panel grid items-end gap-3 border border-stone-200 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           
           {/* Search bar */}
-          <div className="flex-1 min-w-[240px]">
-            <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+          <div className="min-w-0">
+            <label htmlFor="invoice-search" className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-stone-700">
               <Search className="w-3.5 h-3.5 text-stone-400" />
               <span>Search Buyer or Invoice No</span>
             </label>
             <input
               id="invoice-search"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all font-medium placeholder:text-stone-400"
-              placeholder="e.g. GLOBAL IMPEX or 16/2025-26"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
+              className="staff-field w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all font-medium placeholder:text-stone-400"
+              placeholder="Buyer name or invoice number"
+              value={draft.search}
+              onChange={e => setDraft((current) => ({ ...current, search: e.target.value }))}
             />
           </div>
 
           {/* Date From */}
-          <div className="w-36">
-            <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+          <div className="min-w-0">
+            <label htmlFor="date-from" className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-stone-700">
               <Calendar className="w-3.5 h-3.5 text-stone-400" />
               <span>From Date</span>
             </label>
             <input
               id="date-from"
               type="date"
-              className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all font-medium"
-              value={from}
-              onChange={e => setFrom(e.target.value)}
+              className="staff-field w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all font-medium"
+              value={draft.from}
+              onChange={e => setDraft((current) => ({ ...current, from: e.target.value }))}
             />
           </div>
 
           {/* Date To */}
-          <div className="w-36">
-            <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+          <div className="min-w-0">
+            <label htmlFor="date-to" className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-stone-700">
               <Calendar className="w-3.5 h-3.5 text-stone-400" />
               <span>To Date</span>
             </label>
             <input
               id="date-to"
               type="date"
-              className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all font-medium"
-              value={to}
-              onChange={e => setTo(e.target.value)}
+              className="staff-field w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all font-medium"
+              value={draft.to}
+              onChange={e => setDraft((current) => ({ ...current, to: e.target.value }))}
             />
           </div>
 
@@ -247,7 +230,7 @@ export default function InvoiceListPage() {
           <div className="flex items-center gap-2">
             <button
               type="submit"
-              className="bg-stone-900 hover:bg-stone-800 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="staff-primary"
             >
               <Search className="w-3.5 h-3.5" />
               <span>Filter</span>
@@ -255,7 +238,7 @@ export default function InvoiceListPage() {
             <button
               type="button"
               onClick={handleReset}
-              className="bg-stone-200 hover:bg-stone-300 text-stone-700 px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="staff-secondary"
               title="Reset Filters"
             >
               <RefreshCw className="w-3.5 h-3.5 text-stone-500" />
@@ -266,7 +249,7 @@ export default function InvoiceListPage() {
         </form>
 
         {error && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl text-xs font-bold flex items-center gap-2">
+          <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl text-xs font-bold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600" />
             <span>{error}</span>
           </div>
@@ -276,18 +259,18 @@ export default function InvoiceListPage() {
         {loading ? (
           <div className="bg-white rounded-2xl border border-stone-200 p-16 text-center text-stone-500 font-bold animate-pulse space-y-3">
             <div className="w-10 h-10 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto" />
-            <div>Loading invoices catalog…</div>
+            <div>Loading invoice records…</div>
           </div>
         ) : (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden"
+            className="staff-panel overflow-hidden border border-stone-200"
           >
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left whitespace-nowrap">
+            <div className="staff-scroll overflow-x-auto" role="region" aria-label="Invoice records" tabIndex={0}>
+              <table className="staff-table w-full border-collapse whitespace-nowrap text-left">
                 <thead>
-                  <tr className="bg-stone-950 text-white border-b border-stone-800">
+                  <tr className="border-b border-[#e4ded2]">
                     <th className="px-5 py-3.5 text-[11px] font-black tracking-wider uppercase">Invoice No</th>
                     <th className="px-5 py-3.5 text-[11px] font-black tracking-wider uppercase">Date</th>
                     <th className="px-5 py-3.5 text-[11px] font-black tracking-wider uppercase">Buyer Name</th>

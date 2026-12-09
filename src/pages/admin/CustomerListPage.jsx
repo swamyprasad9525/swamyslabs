@@ -11,6 +11,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
+import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
 import { formatCrmDate, parseAdminJsonResponse } from '../../lib/crm';
 
 const PAGE_SIZE = 20;
@@ -74,21 +75,15 @@ export default function CustomerListPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-sm font-bold text-amber-700">
-            <UsersRound className="h-4 w-4" aria-hidden="true" /> Customer directory
-          </div>
-          <h1 className="mt-2 text-2xl font-black tracking-tight text-stone-950 sm:text-3xl">Customers</h1>
-          <p className="mt-1 text-sm text-stone-500">Qualified leads converted into reusable customer records.</p>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm shadow-sm">
-          <span className="font-black text-stone-950">{total.toLocaleString('en-IN')}</span>
-          <span className="ml-1 text-stone-500">customer{total === 1 ? '' : 's'}</span>
-        </div>
-      </div>
+      <WorkspacePageHeading
+        label="Sales · directory"
+        title="Customers"
+        description="Find customer and company records created from qualified enquiries."
+        icon={UsersRound}
+        actions={<span className="rounded-lg border border-[#e4ded2] bg-[#fffdfa] px-3 py-2 text-sm font-semibold text-stone-700">{loading ? 'Loading customers…' : `${total.toLocaleString('en-IN')} ${total === 1 ? 'customer' : 'customers'}`}</span>}
+      />
 
-      <form onSubmit={submitSearch} className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end">
+      <form onSubmit={submitSearch} className="staff-panel flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">
           <label htmlFor="customer-search" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-stone-500">
             Search customers
@@ -102,16 +97,16 @@ export default function CustomerListPage() {
               value={draftSearch}
               onChange={(event) => setDraftSearch(event.target.value)}
               placeholder="Name, company, email, phone or customer number"
-              className="w-full rounded-xl border border-stone-300 py-2.5 pl-10 pr-3 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
+              className="staff-field w-full rounded-xl border border-stone-300 py-2.5 pl-10 pr-3 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
             />
           </div>
         </div>
         <div className="flex gap-2">
-          <button type="submit" className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-stone-950 px-4 py-2.5 text-sm font-black text-white hover:bg-stone-800 sm:flex-none">
+          <button type="submit" className="staff-primary flex-1 sm:flex-none">
             <Search className="h-4 w-4" aria-hidden="true" /> Search
           </button>
           {(search || draftSearch) && (
-            <button type="button" onClick={clearSearch} className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-50">
+            <button type="button" onClick={clearSearch} className="staff-secondary">
               Clear
             </button>
           )}
@@ -120,7 +115,7 @@ export default function CustomerListPage() {
             onClick={() => setRefreshKey((value) => value + 1)}
             disabled={loading}
             aria-label="Refresh customers"
-            className="rounded-xl border border-stone-300 bg-white p-2.5 text-stone-600 hover:bg-stone-50 disabled:opacity-60"
+            className="staff-secondary"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
@@ -134,7 +129,7 @@ export default function CustomerListPage() {
         </div>
       )}
 
-      <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm" aria-busy={loading}>
+      <section className="staff-panel overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm" aria-busy={loading}>
         {loading ? (
           <div className="px-6 py-20 text-center">
             <RefreshCw className="mx-auto h-7 w-7 animate-spin text-amber-600" aria-hidden="true" />
@@ -154,8 +149,8 @@ export default function CustomerListPage() {
           </div>
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left">
+            <div className="staff-scroll hidden overflow-x-auto xl:block">
+              <table className="staff-table w-full border-collapse text-left">
                 <thead className="bg-stone-50 text-[11px] font-black uppercase tracking-wide text-stone-500">
                   <tr>
                     <th className="px-5 py-3">Customer</th>
@@ -178,7 +173,7 @@ export default function CustomerListPage() {
                           {customer.company && <p className="mt-1 text-xs text-stone-500">{customer.company}</p>}
                         </td>
                         <td className="px-5 py-4 text-sm text-stone-700">
-                          <p>{customer.email || 'No email'}</p>
+                          <p className="break-all">{customer.email || 'No email'}</p>
                           <p className="mt-1 text-xs text-stone-500">{customer.phone}</p>
                         </td>
                         <td className="px-5 py-4">
@@ -201,7 +196,7 @@ export default function CustomerListPage() {
               </table>
             </div>
 
-            <div className="divide-y divide-stone-100 md:hidden">
+            <div className="divide-y divide-stone-100 xl:hidden">
               {customers.map((customer) => {
                 const leadId = sourceLeadId(customer.sourceLead);
                 return (
@@ -235,7 +230,7 @@ export default function CustomerListPage() {
       </section>
 
       {!loading && customers.length > 0 && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="staff-panel flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs font-semibold text-stone-500">Page {page} of {pages} · {total.toLocaleString('en-IN')} total</p>
           <div className="flex gap-2">
             <button

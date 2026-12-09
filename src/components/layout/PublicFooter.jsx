@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, LockKeyhole } from 'lucide-react';
 import { ActionLink, Container } from '../ui/DesignPrimitives';
 
 const capabilities = ['Shaping', 'Cutting', 'Polishing', 'Honing', 'Tumbling', 'Calibration'];
@@ -42,7 +42,9 @@ export default function PublicFooter() {
         </div>
         <div className="flex flex-col gap-3 pt-7 text-xs text-[#a4ada5] sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Swamy Slabs. All rights reserved.</p>
-          <p>Natural stone · Surface finishing · Project supply</p>
+          <Link to="/admin/login" className="inline-flex min-h-11 w-fit items-center gap-2 rounded px-2 font-medium text-[#c3d0c4] underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8c59d]">
+            <LockKeyhole size={14} aria-hidden="true" /> Staff sign-in
+          </Link>
         </div>
       </Container>
     </footer>

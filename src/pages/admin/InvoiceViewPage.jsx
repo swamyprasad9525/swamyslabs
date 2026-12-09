@@ -1,19 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { useAdmin } from '../../context/AdminContext';
 import InvoicePrint from '../../components/admin/InvoicePrint';
-import { ArrowLeft, Printer, Download, FileText, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Printer, Download, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function InvoiceViewPage() {
   const { id } = useParams();
   const { authFetch, logout } = useAdmin();
-  const navigate = useNavigate();
 
   const [invoice, setInvoice]     = useState(null);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState('');
   const [dlLoading, setDlLoading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -34,8 +34,10 @@ export default function InvoiceViewPage() {
   const downloadExcel = async () => {
     if (!invoice) return;
     setDlLoading(true);
+    setDownloadError('');
     try {
       const res = await authFetch(`/api/invoices/${id}/excel`);
+      if (res.status === 401) return;
       if (!res.ok) { throw new Error('Export failed'); }
       const blob = await res.blob();
       const url  = URL.createObjectURL(blob);
@@ -45,17 +47,17 @@ export default function InvoiceViewPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      alert('Failed to download Excel export');
+      setDownloadError('Could not download Excel. Try again.');
     } finally {
       setDlLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-stone-100 font-sans selection:bg-amber-400 selection:text-stone-950 pb-16">
+    <div className="mx-auto w-full max-w-5xl pb-8">
       {/* Action Toolbar */}
-      <div className="no-print bg-white border-b border-stone-200 shadow-sm py-3.5 px-4 sm:px-6 sticky top-16 z-20">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
+      <div className="staff-panel no-print sticky top-16 z-20 border p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           
           <Link
             to="/admin/invoices"
@@ -66,12 +68,12 @@ export default function InvoiceViewPage() {
           </Link>
 
           {invoice && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 id="download-excel-btn"
                 onClick={downloadExcel}
                 disabled={dlLoading}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white border-none px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 disabled:opacity-75 cursor-pointer flex items-center gap-1.5"
+                className="staff-secondary"
               >
                 {dlLoading ? (
                   <>⏳ Exporting…</>
@@ -86,9 +88,9 @@ export default function InvoiceViewPage() {
               <button
                 id="print-invoice-btn"
                 onClick={() => window.print()}
-                className="bg-stone-950 hover:bg-stone-800 text-amber-400 border-none px-4 py-2 rounded-xl text-xs font-black transition-all shadow-sm active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                className="staff-primary"
               >
-                <Printer className="w-4 h-4 text-amber-400" />
+                <Printer className="w-4 h-4" aria-hidden="true" />
                 <span>Print Invoice</span>
               </button>
             </div>
@@ -98,7 +100,8 @@ export default function InvoiceViewPage() {
       </div>
 
       {/* Content View */}
-      <div className="px-4 sm:px-6 py-8 max-w-5xl mx-auto">
+      <div className="mt-4">
+        {downloadError && <p className="no-print mb-3 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{downloadError}</p>}
         {loading && (
           <div className="bg-white rounded-2xl p-20 border border-stone-200 text-center text-stone-500 font-bold animate-pulse space-y-3">
             <div className="w-10 h-10 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto" />
@@ -107,7 +110,7 @@ export default function InvoiceViewPage() {
         )}
 
         {error && (
-          <div className="bg-rose-50 text-rose-700 p-5 rounded-2xl border border-rose-200 text-xs font-bold flex items-center gap-2">
+          <div role="alert" className="bg-rose-50 text-rose-700 p-5 rounded-2xl border border-rose-200 text-xs font-bold flex items-center gap-2">
             <AlertCircle className="w-5 h-5 text-rose-600" />
             <span>{error}</span>
           </div>
@@ -117,7 +120,7 @@ export default function InvoiceViewPage() {
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-2xl shadow-xl border border-stone-300 p-6 sm:p-10 overflow-x-auto"
+            className="staff-document-frame staff-panel staff-scroll overflow-x-auto border border-stone-300 p-2 sm:p-5" role="region" aria-label="Invoice document" tabIndex={0}
           >
             <InvoicePrint invoice={invoice} />
           </motion.div>

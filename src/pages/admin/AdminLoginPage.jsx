@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Layers3, LockKeyhole } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
+import '../../components/admin/workspace.css';
 
 export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
@@ -13,7 +14,8 @@ export default function AdminLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const from = location.state?.from?.pathname || '/admin';
+  const origin = location.state?.from;
+  const from = origin?.pathname?.startsWith('/admin/') ? `${origin.pathname}${origin.search || ''}${origin.hash || ''}` : '/admin';
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -30,12 +32,12 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <main className="grid min-h-screen bg-[#f5f3ef] font-sans text-[#23291f] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <main className="staff-login grid min-h-screen font-sans lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <Helmet>
         <title>Staff sign-in | Swamy Slabs Operations</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
-      <section className="relative isolate grid min-h-36 content-between gap-5 overflow-hidden bg-[#222d25] px-6 py-6 text-[#fffdf8] sm:px-10 lg:min-h-screen lg:gap-8 lg:px-14 lg:py-12">
+      <section className="staff-login-banner relative isolate grid min-h-36 content-between gap-5 overflow-hidden bg-[#222d25] px-6 py-6 text-[#fffdf8] sm:px-10 lg:min-h-screen lg:gap-8 lg:px-14 lg:py-12">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,#475643_0%,transparent_66%)]" aria-hidden="true" />
         <div className="flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-lg border border-[#c5ac81]/65 bg-[#343b2d] text-[#e2c99b]">
@@ -48,7 +50,7 @@ export default function AdminLoginPage() {
         </div>
         <div className="hidden max-w-xl lg:block">
           <p className="text-[11px] font-semibold uppercase tracking-[.21em] text-[#e1c69a]">Staff workspace</p>
-          <p className="mt-4 max-w-[14ch] text-5xl font-semibold leading-none tracking-tight xl:text-6xl">Sales and operations.</p>
+          <p className="staff-display mt-4 max-w-[14ch] text-5xl leading-none xl:text-6xl">Sales and operations.</p>
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-[#e8e7df]">Manage enquiries, buyer records, stock and domestic GST invoicing.</p>
         </div>
         <Link to="/" className="inline-flex w-fit items-center gap-2 rounded text-sm font-medium text-[#f3e6cb] no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-amber-200">
@@ -61,7 +63,7 @@ export default function AdminLoginPage() {
           <span className="grid size-11 place-items-center rounded-lg border border-[#e7dfcc] bg-[#f7f3e8] text-[#6a542e]">
             <LockKeyhole className="size-5" aria-hidden="true" />
           </span>
-          <h1 id="staff-sign-in-heading" className="mt-4 text-3xl font-semibold tracking-tight">Staff sign-in</h1>
+          <h1 id="staff-sign-in-heading" className="staff-display mt-4 text-3xl">Staff sign-in</h1>
           <p className="mt-2 text-sm leading-relaxed text-stone-600">Use your admin password to continue to the operations workspace.</p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
@@ -95,7 +97,7 @@ export default function AdminLoginPage() {
               id="admin-login-btn"
               type="submit"
               disabled={loading}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2a3b30] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#3b5142] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#866b41] disabled:cursor-wait disabled:opacity-65"
+              className="staff-primary min-h-12 w-full"
             >
               {loading ? 'Signing in…' : 'Sign in to workspace'}
               {!loading && <ArrowRight className="size-4" aria-hidden="true" />}

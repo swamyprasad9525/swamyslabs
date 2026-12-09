@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAdmin } from '../../context/AdminContext';
+import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
 import InvoicePrint from '../../components/admin/InvoicePrint';
 import { PREMIUM_STONES } from '../../data/stones';
 import { INDIAN_GST_STATES, getStateCodeByName } from '../../data/gstStates';
@@ -321,37 +322,24 @@ export default function InvoiceFormPage() {
   }
 
   // ── Styling Tokens ────────────────────────────────────────────────────────
-  const cardClass = "bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden transition-all duration-200 hover:shadow-md";
-  const boxHeaderClass = "bg-stone-950 text-white text-xs font-black px-5 py-3 uppercase tracking-wider flex justify-between items-center border-b border-stone-800";
+  const cardClass = "staff-panel overflow-hidden border border-stone-200";
+  const boxHeaderClass = "flex flex-wrap items-center justify-between gap-2 border-b border-[#e4ded2] bg-[#f2eee4] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[#2d382d] sm:px-5";
   const boxBodyClass = "p-5 text-xs space-y-4";
   const labelClass = "text-[11px] font-bold text-stone-600 flex items-center gap-1 uppercase tracking-wider mb-1.5";
-  const inputClass = "w-full px-3.5 py-2 border border-stone-300 rounded-xl text-xs focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none bg-white text-stone-900 transition-all font-medium";
+  const inputClass = "staff-field w-full px-3.5 py-2 border border-stone-300 rounded-xl text-xs focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none bg-white text-stone-900 transition-all font-medium";
   const redDot = <span className="text-rose-500 font-bold ml-0.5">●</span>;
   const greenDot = <span className="text-emerald-500 font-bold ml-0.5">●</span>;
 
   return (
-    <div className="min-h-screen bg-stone-100 font-sans pb-28">
-      <div className="max-w-6xl mx-auto px-4 pt-6 space-y-6">
-
-        {/* Form Title Banner */}
-        <div className="bg-white p-6 rounded-3xl border border-stone-200 shadow-sm text-center relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600" />
-          
-          <h1 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight uppercase flex items-center justify-center gap-2 m-0">
-            <FileText className="w-6 h-6 text-amber-500" />
-            <span>OFFICIAL GST E-WAYBILL ENTRY FORM</span>
-          </h1>
-
-          <div className="text-[11px] text-stone-500 font-bold mt-2 flex flex-wrap items-center justify-center gap-4">
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-rose-500" />
-              <span>Mandatory for E-Way Bill</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>Mandatory for GSTR-1 Filing</span>
-            </span>
-          </div>
+    <div className="mx-auto w-full max-w-6xl pb-8">
+      <div className="space-y-6">
+        <WorkspacePageHeading label="Accounting · domestic GST" title="New GST invoice"
+          description="Prepare a domestic tax invoice and record dispatch details. This form does not submit anything to a government portal."
+          icon={FileText}
+        />
+        <div className="staff-panel flex flex-wrap gap-x-4 gap-y-2 border px-4 py-3 text-xs font-medium text-stone-700">
+          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-rose-600" /> E-Way Bill fields</span>
+          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-emerald-600" /> GSTR-1 fields</span>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -593,8 +581,8 @@ export default function InvoiceFormPage() {
             </div>
 
             <div className="p-5 space-y-5">
-              <div className="overflow-x-auto rounded-xl border border-stone-200">
-                <table className="w-full text-xs text-left border-collapse min-w-[850px]">
+              <div className="staff-scroll overflow-x-auto rounded-xl border border-stone-200" role="region" aria-label="Invoice line items" tabIndex={0}>
+                <table className="staff-table min-w-[850px] w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="bg-stone-900 text-white font-bold border-b border-stone-800">
                       <th className="p-3 min-w-[220px]">Product Name / Description</th>

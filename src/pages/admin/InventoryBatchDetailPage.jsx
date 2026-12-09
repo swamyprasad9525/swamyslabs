@@ -98,7 +98,7 @@ function signedValue(value, unit = '') {
 }
 
 function locationFields(form, update, prefix) {
-  const inputClass = 'w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200';
+  const inputClass = 'staff-field w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200';
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <ActionField id={`${prefix}-warehouse`} label="Warehouse / yard" required><input id={`${prefix}-warehouse`} required maxLength={120} value={form.warehouse} onChange={update('warehouse')} className={inputClass} /></ActionField>
@@ -196,7 +196,7 @@ export default function InventoryBatchDetailPage() {
 
   const mode = batchInventoryMode(batch);
   const archived = batch?.status === 'ARCHIVED';
-  const inputClass = 'w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 disabled:bg-stone-100';
+  const inputClass = 'staff-field w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 disabled:bg-stone-100';
   const adjustmentSlabs = useMemo(() => {
     if (adjustment.direction === 'IN') return slabs.filter((slab) => slab.status === 'DEPLETED');
     if (adjustment.direction === 'OUT') return slabs.filter((slab) => ['AVAILABLE', 'HOLD'].includes(slab.status));
@@ -376,14 +376,14 @@ export default function InventoryBatchDetailPage() {
   const areaOnHand = batchAreaOnHand(batch);
   const cost = batchCost(batch);
   const selling = batchSelling(batch);
-  const hasCostValue = Number.isFinite(Number(areaOnHand)) && Number.isFinite(Number(cost.amount)) && cost.currency;
+  const hasCostValue = areaOnHand != null && cost.amount != null && Number.isFinite(Number(areaOnHand)) && Number.isFinite(Number(cost.amount)) && cost.currency;
   const inventoryCostValue = hasCostValue ? Number(areaOnHand) * Number(cost.amount) : null;
 
   return (
     <div className="mx-auto w-full max-w-[1480px] space-y-6">
       <Helmet><title>{batch.batchNumber} | Inventory Admin</title><meta name="robots" content="noindex, nofollow" /></Helmet>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div><Link to="/admin/inventory" className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 hover:text-stone-950"><ArrowLeft className="h-3.5 w-3.5" /> Inventory</Link><div className="mt-3 flex flex-wrap items-center gap-3"><h1 className="font-mono text-2xl font-black tracking-tight text-stone-950 sm:text-3xl">{batch.batchNumber}</h1><span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide ${INVENTORY_STATUS_STYLES[batch.status] || INVENTORY_STATUS_STYLES.DRAFT}`}>{labelInventoryStatus(batch.status)}</span></div><p className="mt-1 text-sm font-semibold text-stone-600">{stone.name || 'Stone not recorded'} · {labelInventoryMode(mode)}</p></div>
+      <div className="staff-page-heading flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div><Link to="/admin/inventory" className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 hover:text-stone-950"><ArrowLeft className="h-3.5 w-3.5" /> Inventory</Link><div className="mt-3 flex flex-wrap items-center gap-3"><h1 className="staff-display staff-page-title">{batch.batchNumber}</h1><span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide ${INVENTORY_STATUS_STYLES[batch.status] || INVENTORY_STATUS_STYLES.DRAFT}`}>{labelInventoryStatus(batch.status)}</span></div><p className="mt-1 text-sm font-semibold text-stone-600">{stone.name || 'Stone not recorded'} · {labelInventoryMode(mode)}</p></div>
         <div className="flex flex-wrap gap-2"><button type="button" onClick={() => { loadBatch({ background: true }); loadMovements(); loadSlabs(); }} disabled={Boolean(busy)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 text-xs font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-60"><RefreshCw className="h-4 w-4" /> Refresh</button>{!archived && <Link to={`/admin/inventory/batches/${id}/edit`} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-stone-950 px-4 text-xs font-black text-white"><Edit3 className="h-4 w-4" /> Edit metadata</Link>}</div>
       </div>
 

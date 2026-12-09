@@ -65,7 +65,7 @@ function Field({ id, label, required = false, children }) {
 
 function AddressFields({ prefix, title, value, onChange }) {
   const update = (field) => (event) => onChange({ ...value, [field]: event.target.value });
-  const inputClass = 'w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200';
+  const inputClass = 'staff-field w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200';
   return (
     <fieldset className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
       <legend className="px-1 text-sm font-black text-stone-900">{title}</legend>
@@ -204,23 +204,23 @@ export default function CustomerDetailPage() {
 
   const sourceLead = customer.sourceLead;
   const sourceLeadId = typeof sourceLead === 'object' ? sourceLead?._id : sourceLead;
-  const inputClass = 'w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200';
+  const inputClass = 'staff-field w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200';
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div>
+      <div className="border-b border-[#e4ded2] pb-4">
         <Link to="/admin/customers" className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 hover:text-stone-950">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Customers
         </Link>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-black tracking-tight text-stone-950 sm:text-3xl">{customer.name}</h1>
+              <h1 className="staff-display staff-page-title">{customer.name}</h1>
               <span className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs font-black text-stone-600">{customer.customerNumber}</span>
             </div>
-            <p className="mt-1 text-sm text-stone-500">Customer since {formatCrmDate(customer.createdAt)}</p>
+            <p className="staff-description">Customer since {formatCrmDate(customer.createdAt)}</p>
           </div>
-          <button type="button" onClick={fetchCustomer} disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-700 shadow-sm hover:bg-stone-50 disabled:opacity-60">
+          <button type="button" onClick={fetchCustomer} disabled={saving} className="staff-secondary">
             <RefreshCw className="h-4 w-4" aria-hidden="true" /> Reset from server
           </button>
         </div>
@@ -313,7 +313,7 @@ export default function CustomerDetailPage() {
         </form>
 
         <aside className="space-y-6">
-          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <section className="staff-panel rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-amber-700" aria-hidden="true" />
               <h2 className="font-black text-stone-950">Originating lead</h2>
@@ -339,7 +339,7 @@ export default function CustomerDetailPage() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <section className="staff-panel rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
             <h2 className="font-black text-stone-950">Record information</h2>
             <dl className="mt-3 space-y-3 text-xs">
               <div>

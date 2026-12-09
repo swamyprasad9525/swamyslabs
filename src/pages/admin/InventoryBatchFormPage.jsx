@@ -116,7 +116,7 @@ function Field({ id, label, hint, required = false, children }) {
 function FormSection({ icon, title, description, children }) {
   const Icon = icon;
   return (
-    <section className="rounded-xl border border-stone-200 bg-white shadow-sm">
+    <section className="staff-panel rounded-xl border border-stone-200 bg-white shadow-sm">
       <div className="flex items-start gap-3 border-b border-stone-100 px-5 py-4">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-stone-100 text-stone-700"><Icon className="h-4 w-4" aria-hidden="true" /></span>
         <div><h2 className="text-sm font-black text-stone-950">{title}</h2>{description && <p className="mt-0.5 text-xs leading-5 text-stone-500">{description}</p>}</div>
@@ -178,7 +178,7 @@ export default function InventoryBatchFormPage() {
     [catalog, form.stoneSlug],
   );
   const finishSuggestions = selectedStone?.finishes || [];
-  const inputClass = 'w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-500';
+  const inputClass = 'staff-field w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-500';
 
   function updateField(field) {
     return (event) => {
@@ -303,9 +303,9 @@ export default function InventoryBatchFormPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <Helmet><title>{editing ? `Edit ${batch?.batchNumber}` : 'New Inventory Batch'} | Swamy Slabs Admin</title><meta name="robots" content="noindex, nofollow" /></Helmet>
-      <div>
+      <div className="border-b border-[#e4ded2] pb-4">
         <Link to={editing ? `/admin/inventory/batches/${id}` : '/admin/inventory'} className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-500 hover:text-stone-950"><ArrowLeft className="h-3.5 w-3.5" /> {editing ? 'Batch detail' : 'Inventory'}</Link>
-        <h1 className="mt-3 text-2xl font-black tracking-tight text-stone-950 sm:text-3xl">{editing ? `Edit ${batch.batchNumber}` : 'Record inventory batch'}</h1>
+        <h1 className="staff-display staff-page-title mt-2">{editing ? `Edit ${batch.batchNumber}` : 'Record inventory batch'}</h1>
         <p className="mt-1 max-w-2xl text-sm leading-6 text-stone-600">{editing ? 'Update verified metadata only. Stock and location changes remain ledgered actions.' : 'Create a physical inventory batch from verified information. Blank optional fields remain unknown.'}</p>
       </div>
 
