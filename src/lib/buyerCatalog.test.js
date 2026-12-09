@@ -1,22 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { buyerMaterials, buyerQuotePath, getBuyerMaterial } from './buyerCatalog';
+import { getAllStones } from './catalog';
+import { buyerMaterials, featuredBuyerMaterials, buyerQuotePath, getBuyerMaterial } from './buyerCatalog';
 
 describe('public buyer catalogue', () => {
-  it('publishes only four supported historical material families, with unique URLs and no legacy photos', () => {
-    expect(buyerMaterials).toHaveLength(4);
-    expect(new Set(buyerMaterials.map(({ slug }) => slug)).size).toBe(4);
-    for (const material of buyerMaterials) {
-      expect(material.images).toEqual([]);
-      expect(material.price).toBeNull();
-      expect(material.historical.length).toBeGreaterThan(0);
+  it('keeps the four featured families alongside every original item with its own URL and reference images', () => {
+    const original = getAllStones();
+    expect(featuredBuyerMaterials).toHaveLength(4);
+    expect(buyerMaterials).toHaveLength(original.length + 4);
+    expect(new Set(buyerMaterials.map(({ slug }) => slug)).size).toBe(buyerMaterials.length);
+    expect(new Set(buyerMaterials.map(({ id }) => id)).size).toBe(buyerMaterials.length);
+    for (const { id, slug, name, images } of original) {
+      expect(getBuyerMaterial(slug)).toMatchObject({ id, name, slug, images, referenceMedia: true, restoredListing: true });
     }
   });
 
-  it('maps legacy links without exposing the old Napa thickness claims', () => {
+  it('keeps reference media distinct from stock claims and omits unverified prices and measurements', () => {
+    for (const material of buyerMaterials) {
+      if (material.images.length) expect(material.referenceMedia).toBe(true);
+      expect(material.price).toBeNull();
+      expect(material.dimensions).toBeNull();
+    }
     const material = getBuyerMaterial('napa-slabs-machine-cut');
-    expect(material.slug).toBe('napa-limestone-slabs');
+    expect(material.slug).toBe('napa-slabs-machine-cut');
+    expect(material.familySlug).toBe('napa-limestone-slabs');
     expect(JSON.stringify(material)).not.toMatch(/(?:200|300)\s*mm/);
-    expect(getBuyerMaterial('t-grey-sandstone')).toBeNull();
+    expect(getBuyerMaterial('t-grey-sandstone').name).toBe('T. Grey Sandstone');
   });
 
   it('encodes the selected stone into an inquiry URL', () => {

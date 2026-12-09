@@ -103,13 +103,13 @@ export default function MaterialPreview({ stone, mode = 'floor', onModeChange, a
         ) : (
           <div className="absolute inset-0 grid place-items-center px-8 text-center">
             <div className="max-w-xs border border-white/60 bg-white/75 p-6 backdrop-blur-sm">
-              <p className="font-serif text-2xl text-stone-900">Select a material to begin.</p>
+              <p className="font-serif text-2xl text-stone-900">{stone ? 'Preview photo unavailable' : 'Select a material to begin.'}</p>
               <p className="mt-2 text-sm leading-6 text-stone-600">Actual stock photos can be requested from the material page. The layout shown is conceptual.</p>
             </div>
           </div>
         )}
         <div className="absolute bottom-3 right-3 bg-stone-950/80 px-3 py-2 text-[9px] font-bold uppercase tracking-[.14em] text-white backdrop-blur-sm">
-          Indicative preview
+          {stone?.referenceMedia ? 'Reference image · indicative preview' : 'Indicative preview'}
         </div>
       </div>
 

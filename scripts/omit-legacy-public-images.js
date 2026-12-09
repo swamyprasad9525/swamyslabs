@@ -1,7 +1,8 @@
 import { existsSync, rmSync } from 'node:fs';
+import { buyerMaterials } from '../src/lib/buyerCatalog.js';
 
-// These legacy images were supplied by neither Swamy Slabs nor a verified licensor.
-// Leave source/history and logo files intact. Only stop shipping known old files.
+// Keep approved catalog WebPs while excluding unused duplicate formats and old hero/about art.
+const catalogPhotos = new Set(buyerMaterials.flatMap(stone => stone.images));
 const root = new URL('../dist/', import.meta.url);
 if (!existsSync(new URL('index.html', root))) throw new Error('Build dist before omitting legacy media.');
 const bases = ['about', 'main', 'ash-grey-machine-cut', 'beige-shabad-stones',
@@ -13,7 +14,11 @@ const bases = ['about', 'main', 'ash-grey-machine-cut', 'beige-shabad-stones',
   'tandur-yellow-pool-coping', 'tn-yellow-architectural-slab'];
 for (const base of bases) {
   for (const extension of ['jpg', 'png', 'webp']) {
-    rmSync(new URL(`${base}.${extension}`, root), { force: true });
+    const file = `${base}.${extension}`;
+    if (!catalogPhotos.has(`/${file}`)) rmSync(new URL(file, root), { force: true });
   }
 }
-console.log('Known legacy photos omitted from deploy output. Originals remain in the source repository.');
+for (const image of catalogPhotos) {
+  if (image.startsWith('/') && !existsSync(new URL(image.slice(1), root))) throw new Error(`Missing catalog image: ${image}`);
+}
+console.log(`Kept ${catalogPhotos.size} catalog images and omitted unreferenced copies.`);

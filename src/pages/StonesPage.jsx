@@ -68,7 +68,7 @@ export default function StonesPage() {
   return (
     <main className="bg-[var(--color-background)]">
       <SEO
-        title="Selected Indian Limestone & Stone Materials"
+        title="Indian Limestone, Sandstone & Natural Stone Catalog"
         description="Explore Swamy Slabs natural stone materials for architectural, landscape, interior and exterior project applications."
         canonicalPath="/stones"
       />
@@ -77,10 +77,10 @@ export default function StonesPage() {
         <Container size="wide">
           <Eyebrow className="text-[#c7935f]">Stone collection</Eyebrow>
           <h1 className="type-display-lg mt-5 max-w-5xl text-balance text-white">
-            Indian limestone, slabs and paving
+            Indian limestone, sandstone and paving
           </h1>
           <p className="type-body-lg mt-7 max-w-2xl text-stone-300">
-            Browse selected materials and previously documented formats. Request current stock photos, dimensions and finishes with your quote.
+            Explore the full range, from limestone paving to sandstone cladding. Filter by material, finish or application, then request current photos and a quote.
           </p>
         </Container>
       </section>

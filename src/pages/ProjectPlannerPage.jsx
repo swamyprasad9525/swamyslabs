@@ -396,7 +396,7 @@ export default function ProjectPlannerPage() {
           <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(420px,.82fr)] xl:gap-14">
             <form onSubmit={(event) => event.preventDefault()} aria-label="Stone project inputs" className="space-y-5">
               <section className="border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-5 sm:p-7" aria-labelledby="step-stone">
-                <div id="step-stone"><StepHeading number="01" title="Select stone" icon={SwatchBook} description="Choose from the current Digital Stone Gallery. Only recorded catalog information is used." /></div>
+                <div id="step-stone"><StepHeading number="01" title="Select stone" icon={SwatchBook} description="Choose from the current Digital Stone Gallery. Costs and availability are confirmed with your quote." /></div>
                 <label htmlFor="planner-stone" className="mt-6 grid gap-2 text-sm font-semibold text-stone-800">
                   Material
                   <select

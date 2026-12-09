@@ -4,7 +4,7 @@ import SEO from '../components/SEO';
 import SchemaMarkup from '../components/SchemaMarkup';
 import StoneCard from '../components/stones/StoneCard';
 import { Container } from '../components/ui/DesignPrimitives';
-import { buyerMaterials, buyerQuotePath } from '../lib/buyerCatalog';
+import { featuredBuyerMaterials, buyerQuotePath } from '../lib/buyerCatalog';
 
 const capabilities = [
   [Ruler, 'Cut & shape', 'Discuss slab, paving, cobble and coping formats against your measurements.'],
@@ -54,9 +54,9 @@ export default function HomePage() {
         <Container size="wide">
           <div className="mb-9 flex flex-wrap items-end justify-between gap-4">
             <div><p className="type-eyebrow text-[#426854]">Selected materials</p><h2 id="materials-title" className="type-display-md mt-3">Start with the stone.</h2><p className="mt-3 max-w-xl text-stone-600">Availability, size and finish are confirmed with your quote.</p></div>
-            <Link to="/stones" className="buyer-action buyer-action-dark">View materials <ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link to="/stones" className="buyer-action buyer-action-dark">Browse the full catalog <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{buyerMaterials.map(stone => <StoneCard key={stone.slug} stone={stone} headingLevel={3} />)}</div>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{featuredBuyerMaterials.map(stone => <StoneCard key={stone.slug} stone={stone} headingLevel={3} />)}</div>
         </Container>
       </section>
 
