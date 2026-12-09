@@ -54,7 +54,7 @@ export default function InvoiceViewPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl pb-8">
+    <div className="gst-invoice-view mx-auto w-full max-w-5xl pb-8">
       {/* Action Toolbar */}
       <div className="staff-panel no-print sticky top-16 z-20 border p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -103,14 +103,14 @@ export default function InvoiceViewPage() {
       <div className="mt-4">
         {downloadError && <p className="no-print mb-3 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{downloadError}</p>}
         {loading && (
-          <div className="bg-white rounded-2xl p-20 border border-stone-200 text-center text-stone-500 font-bold animate-pulse space-y-3">
+          <div className="no-print bg-white rounded-2xl p-20 border border-stone-200 text-center text-stone-500 font-bold animate-pulse space-y-3">
             <div className="w-10 h-10 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto" />
             <div>Loading invoice document details…</div>
           </div>
         )}
 
         {error && (
-          <div role="alert" className="bg-rose-50 text-rose-700 p-5 rounded-2xl border border-rose-200 text-xs font-bold flex items-center gap-2">
+          <div role="alert" className="no-print bg-rose-50 text-rose-700 p-5 rounded-2xl border border-rose-200 text-xs font-bold flex items-center gap-2">
             <AlertCircle className="w-5 h-5 text-rose-600" />
             <span>{error}</span>
           </div>

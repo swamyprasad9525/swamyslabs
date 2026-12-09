@@ -31,6 +31,12 @@ describe('export draft form data', () => {
     expect(() => serializeDraft(draft({ currency: 'US1' }))).toThrow(/currency/);
   });
 
+  it('loads previously saved drafts and retains new optional layout fields', () => {
+    const fromServer = draftForm({ items: [{ ...item, size: '600 × 400 mm' }], containerNumber: 'QA-CONT', grossWeight: '120 kg' });
+    expect(serializeDraft(fromServer)).toMatchObject({ containerNumber: 'QA-CONT', grossWeight: '120 kg', items: [{ size: '600 × 400 mm' }] });
+    expect(draftForm({}).containerNumber).toBe('');
+    expect(draftForm({items: [item]}).items[0].size).toBe('');
+  });
   it('does not fabricate tax totals or currencies', () => {
     expect(displayAmount(null, 'USD')).toBe('Not calculated');
     expect(displayAmount(0, 'USD')).toBe('USD 0.00');

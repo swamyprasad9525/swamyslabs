@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAdmin } from '../../context/AdminContext';
+import useInvoiceSeller from '../../context/useInvoiceSeller';
 import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
 import InvoicePrint from '../../components/admin/InvoicePrint';
 import { BuyerCatalogProvider, useBuyerCatalog } from '../../context/BuyerCatalogContext';
@@ -16,7 +17,7 @@ import { motion } from 'framer-motion';
 
 
 
-function deriveTaxType(buyerStateCode, sellerStateCode = '37') {
+function deriveTaxType(buyerStateCode, sellerStateCode) {
   return String(buyerStateCode) === String(sellerStateCode) ? 'CGST_SGST' : 'IGST';
 }
 
@@ -67,16 +68,6 @@ const defaultForm = {
   placeOfSupply: 'BETAMCHERLA',
 
   // Bill From & Dispatch From
-  seller: {
-    name: 'SWAMY SLABS INDUSTRIES',
-    gstin: '37FEIPK5873Q1ZF',
-    state: 'ANDHRA PRADESH',
-    stateCode: '37',
-    address: 'BETAMCHERLA - 518599. Kurnool Dist. A.P.',
-    email: 'swamyslabsindustries@gmail.com',
-    phone: '9490238301',
-    tagline: 'Mfrs. Of : Rough & Black Polished Slabs',
-  },
   dispatchFrom: {
     address1: '31 KURNOOL ROAD',
     address2: 'BUGGANAPALLIBETAMCHE',
@@ -133,6 +124,8 @@ function DomesticInvoiceEditor() {
   const { items: availableProducts, pending: catalogLoading } = useBuyerCatalog();
   const { authFetch, logout } = useAdmin();
   const navigate = useNavigate();
+  const { seller, failed: sellerFailed, retry: retrySeller } = useInvoiceSeller();
+  const sellerState = INDIAN_GST_STATES.find(state => state.code === seller?.stateCode)?.name;
 
   const [form, setForm] = useState(() => {
     const now = indiaInvoiceDate();
@@ -150,7 +143,7 @@ function DomesticInvoiceEditor() {
   });
 
   const taxableValue = computedItems.reduce((s, i) => s + i.amount, 0);
-  const taxType = deriveTaxType(form.buyer.stateCode);
+  const taxType = seller ? deriveTaxType(form.buyer.stateCode, seller.stateCode) : '';
   const taxAmount = Math.round(taxableValue * (Number(form.taxRate) / 100) * 100) / 100;
   const grandTotal = Math.round((taxableValue + taxAmount) * 100) / 100;
   const fy = getFY(form.invoiceDate);
@@ -163,7 +156,7 @@ function DomesticInvoiceEditor() {
     transportMode: `By ${form.partB.mode}`,
     vehicleNumber: form.partB.vehicleNumber,
     placeOfSupply: form.placeOfSupply || 'BETAMCHERLA',
-    seller: form.seller,
+    seller,
     buyer: form.buyer,
     consignee: form.sameAsbuyer ? { ...form.buyer } : form.consignee,
     lineItems: computedItems,
@@ -221,6 +214,7 @@ function DomesticInvoiceEditor() {
 
   // ── Validation ────────────────────────────────────────────────────────────
   const validateForm = () => {
+    if (!seller) return 'The company billing details are unavailable. Load them before saving or previewing.';
     if (!form.invoiceDate) return 'Invoice Date is required.';
     if (!form.buyer.name.trim()) return 'Bill To Buyer Name is required.';
     if (!form.sameAsbuyer && !form.consignee.name.trim()) return 'Ship To Consignee Name is required.';
@@ -287,7 +281,7 @@ function DomesticInvoiceEditor() {
   // ── Render Preview ────────────────────────────────────────────────────────
   if (showPreview) {
     return (
-      <div className="min-h-screen bg-stone-900 font-sans">
+      <div className="gst-print-page min-h-screen bg-stone-900 font-sans">
         <div className="no-print bg-stone-950 px-6 py-4 flex items-center justify-between border-b border-stone-800 sticky top-0 z-50 shadow-xl">
           <button
             onClick={() => setShowPreview(false)}
@@ -312,15 +306,15 @@ function DomesticInvoiceEditor() {
         </div>
 
         {error && (
-          <div role="alert" className="bg-rose-500/10 text-rose-400 border border-rose-500/20 px-6 py-3 text-xs font-bold text-center">
+          <div role="alert" className="no-print bg-rose-500/10 text-rose-400 border border-rose-500/20 px-6 py-3 text-xs font-bold text-center">
             ⚠️ {error}
           </div>
         )}
 
-        <div className="p-8 max-w-5xl mx-auto">
-          <div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-10 border border-stone-800">
-            <p className="mb-3 text-center text-sm font-bold">DRAFT PREVIEW · Not issued. Save the invoice before printing.</p>
-            <InvoicePrint invoice={previewInvoice} />
+        <div className="gst-document-spacing px-2 py-5 sm:p-8 max-w-5xl mx-auto">
+          <div className="staff-document-frame staff-scroll overflow-x-auto bg-white rounded-2xl shadow-2xl p-2 sm:p-10 border border-stone-800" role="region" aria-label="GST invoice draft preview" tabIndex={0}>
+            <p className="no-print mb-3 text-center text-sm font-bold">DRAFT PREVIEW · Not issued. Save the invoice before printing.</p>
+            <InvoicePrint invoice={previewInvoice} draft />
           </div>
         </div>
       </div>
@@ -426,18 +420,21 @@ function DomesticInvoiceEditor() {
                 </span>
               </div>
               <div className={boxBodyClass}>
+                {!seller && (sellerFailed ? (
+                  <p className="text-sm" role="alert">Could not load company billing details. <button type="button" className="underline" onClick={retrySeller}>Retry</button></p>
+                ) : <p className="text-sm" role="status">Loading company billing details…</p>)}
                 <div>
                   <label className={labelClass}>Company Name</label>
-                  <input className={`${inputClass} bg-stone-100 font-bold text-stone-900`} value={form.seller.name} readOnly />
+                  <input className={`${inputClass} bg-stone-100 font-bold text-stone-900`} value={seller?.name || ''} readOnly />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className={labelClass}>GSTIN {redDot}</label>
-                    <input className={`${inputClass} bg-stone-100 font-bold text-stone-900`} value={form.seller.gstin} readOnly />
+                    <input className={`${inputClass} bg-stone-100 font-bold text-stone-900`} value={seller?.gstin || ''} readOnly />
                   </div>
                   <div>
                     <label className={labelClass}>State & Code {redDot}</label>
-                    <input className={`${inputClass} bg-stone-100 font-bold text-stone-900`} value={`${form.seller.state} (${form.seller.stateCode})`} readOnly />
+                    <input className={`${inputClass} bg-stone-100 font-bold text-stone-900`} value={seller ? `${sellerState || ''} (${seller.stateCode})` : ''} readOnly />
                   </div>
                 </div>
               </div>

@@ -1,372 +1,110 @@
-import React from 'react';
+import {
+  GST_GOODS_ROW_SLOTS, GST_GRID_WIDTHS, GST_TAX_LABELS, GST_PARTY_FIELDS,
+  gstAmount, gstCommonUnit, gstCopyLabel, gstInvoiceDate, gstTaxSummary,
+} from '../../lib/gstInvoiceLayout';
+import './gstInvoicePrint.css';
 
-/**
- * InvoicePrint — renders a GST invoice matching the exact paper PDF output layout.
- * Optimized for crisp A4 page alignment, larger typography, and pixel-perfect borders.
- */
-export default function InvoicePrint({ invoice }) {
+export default function InvoicePrint({ invoice, draft = false, exportDraft = false }) {
   if (!invoice) return null;
-
   const {
-    invoiceNumber, invoiceDate, copyType = 'ORIGINAL FOR RECIPIENT',
-    poNumber, transportMode = 'By Lorry', vehicleNumber, placeOfSupply = 'BETAMCHERLA',
     seller = {}, buyer = {}, consignee = {}, lineItems = [], packing,
-    taxableValue = 0, taxType = 'IGST', taxRate = 18, taxAmount = 0, grandTotal = 0, amountInWords = '',
+    taxableValue, grandTotal, amountInWords,
   } = invoice;
-
-  const fmtDate = (d) => {
-    if (!d) return '';
-    const dt = new Date(d);
-    return `${String(dt.getDate()).padStart(2, '0')}-${String(dt.getMonth() + 1).padStart(2, '0')}-${dt.getFullYear()}`;
-  };
-
-  // Format currency without decimals if integer, or with 2 decimals if fraction
-  const fmtCurrency = (n) => {
-    const val = Number(n || 0);
-    return val % 1 === 0 ? val.toLocaleString('en-IN') : val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
-
-  const halfRate = Number(taxRate) / 2;
-  const copyLabel = copyType === 'ORIGINAL FOR RECIPIENT' ? 'ORIGINAL'
-    : copyType === 'DUPLICATE FOR TRANSPORTER' ? 'DUPLICATE'
-      : 'TRIPLICATE';
-
-  const BLANK_ROWS = Math.max(0, 11 - lineItems.length);
-
+  const currency = exportDraft ? invoice.currency : '';
+  const totalLabel = exportDraft ? 'SUBTOTAL' : 'TOTAL';
+  const firstRateLabel = exportDraft && currency ? 'Rate (' + currency + ')' : 'Rate';
+  const printTitle = exportDraft ? 'EXPORT INVOICE DRAFT' : 'GST INVOICE';
+  const draftLabel = exportDraft ? 'DRAFT / NOT FOR ISSUE' : 'DRAFT PREVIEW · NOT ISSUED';
+  const mainUnit = gstCommonUnit(lineItems);
+  const metadata = [
+    ['Invoice NO', draft ? 'Not issued' : invoice.invoiceNumber, 'Transport Mode', invoice.transportMode],
+    ['DATE', gstInvoiceDate(invoice.invoiceDate), exportDraft ? 'Vessel / container' : 'Vehicle Number', invoice.vehicleNumber],
+    ['P.O. No', invoice.poNumber, exportDraft ? 'Final destination' : 'Place of Supply', invoice.placeOfSupply],
+  ];
+  const quantities = exportDraft ? Array(6).fill(null) : gstTaxSummary(invoice);
+  const split = lineItems.length > GST_GOODS_ROW_SLOTS ? lineItems.length - 2 : lineItems.length;
+  const renderItem = (item, index) => (
+    <tr key={index} className="gst-sheet__item">
+      <td>{item.description}</td><td>{item.hsnCode}</td>
+      <td>{gstAmount(item.qty, 10)}{!mainUnit && item.unit && <><br />{item.unit}</>}</td>
+      <td>{gstAmount(item.rate, 10)}</td><td>{gstAmount(item.amount)}</td>
+      {Array.from({length: 6}, (_, i) => <td key={i} />)}
+    </tr>
+  );
   return (
-    <div className="invoice-print-root" style={{
-      fontFamily: 'Calibri, Arial, sans-serif',
-      fontSize: '12px',
-      color: '#000',
-      maxWidth: '850px',
-      margin: '0 auto',
-      background: '#fff',
-      border: '2px solid #000',
-      padding: '0',
-      boxSizing: 'border-box',
-    }}>
-      <style>{`
-        @media print {
-          @page {
-            size: A4 portrait;
-            margin: 6mm 8mm;
-          }
-          html, body {
-            background: #ffffff !important;
-            background-color: #ffffff !important;
-            margin: 0 !important;
-            padding: 0 !important;
-          }
-          .no-print {
-            display: none !important;
-          }
-          .invoice-print-root {
-            border: 2px solid #000000 !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            background: #ffffff !important;
-            background-color: #ffffff !important;
-            box-sizing: border-box !important;
-          }
-          table, tr, td, th {
-            background: #ffffff !important;
-            background-color: #ffffff !important;
-          }
-        }
-      `}</style>
+    <article className={exportDraft ? "invoice-print-root gst-sheet gst-sheet--export" : "invoice-print-root gst-sheet"} aria-label={exportDraft ? "Export invoice draft in GST grid layout" : "GST invoice layout"}>
+      {draft && <p className="gst-sheet__draft">{draftLabel}</p>}
+      <header className="gst-sheet__brand">
+        <div className="gst-sheet__banner"><strong>{printTitle}</strong><span>{draft ? '' : gstCopyLabel(invoice.copyType)}</span></div>
+        <div className="gst-sheet__seller">{seller.name}</div>
+        <div className="gst-sheet__gstin">GSTIN : {seller.gstin}</div>
+        {seller.tagline && <div>{seller.tagline}</div>}
+        {seller.address && <div>{seller.address}</div>}
+        {(seller.email || seller.phone) && <div>{[seller.email && `email: ${seller.email}`, seller.phone && `Cell : ${seller.phone}`].filter(Boolean).join(' , ')}</div>}
+      </header>
 
-      {/* ── Top Header Section ─────────────────────────────────────────────── */}
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <dl className="gst-sheet__meta" aria-label="Invoice and transport details">
+        {metadata.map(([left, leftValue, right, rightValue]) => (
+          <div className="gst-sheet__meta-line" key={left}>
+            <dt>{left}</dt><dd>{leftValue}</dd><dt>{right}</dt><dd>{rightValue}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <table className="gst-sheet__parties" aria-label="Billing and delivery details">
+        <colgroup><col style={{width: '12%'}} /><col style={{width: '43%'}} /><col style={{width: '13%'}} /><col style={{width: '32%'}} /></colgroup>
+        <thead><tr><th colSpan={2} scope="colgroup">Details of Receiver (Billed To)</th><th colSpan={2} scope="colgroup">Details of Consignee (Shipped To)</th></tr></thead>
         <tbody>
-          <tr>
-            <td colSpan={11} style={{ textAlign: 'center', paddingTop: '6px', paddingBottom: '2px', position: 'relative' }}>
-              <span style={{ fontSize: '16px', fontWeight: 'bold', letterSpacing: '0.05em' }}>GST INVOICE</span>
-              <span style={{
-                position: 'absolute', right: '12px', top: '6px',
-                fontSize: '12px', fontWeight: 'bold', color: '#000', textTransform: 'uppercase',
-              }}>
-                {copyLabel}
-              </span>
-            </td>
-          </tr>
-          <tr>
-            <td colSpan={11} style={{ textAlign: 'center', fontSize: '20px', fontWeight: 'bold', paddingBottom: '2px' }}>
-              {seller.name || 'SWAMY SLABS INDUSTRIES'}
-            </td>
-          </tr>
-          <tr>
-            <td colSpan={11} style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '12px' }}>
-              GSTIN : {seller.gstin || '37FEIPK5873Q1ZF'}
-            </td>
-          </tr>
-          <tr>
-            <td colSpan={11} style={{ textAlign: 'center', fontSize: '12px' }}>
-              {seller.tagline || 'Mfrs. Of : Rough & Black Polished Slabs'}
-            </td>
-          </tr>
-          <tr>
-            <td colSpan={11} style={{ textAlign: 'center', fontSize: '12px' }}>
-              {seller.address || 'BETAMCHERLA - 518599. Kurnool Dist. A.P.'}
-            </td>
-          </tr>
-          <tr>
-            <td colSpan={11} style={{
-              textAlign: 'center', fontSize: '12px', borderBottom: '1.5px solid #000', paddingBottom: '6px',
-            }}>
-              email: {seller.email || 'swamyslabsindustries@gmail.com'} , Cell : {seller.phone || '9490238301'}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      {/* ── Metadata Section (Pill boxes around values) ── */}
-      <table style={{ width: '100%', borderCollapse: 'collapse', borderBottom: '1.5px solid #000' }}>
-        <tbody>
-          <tr>
-            <td style={{ ...tdBase, width: '14%', fontWeight: 'bold', fontSize: '12px' }}>Invoice NO</td>
-            <td style={{ ...tdBase, width: '36%' }}>
-              <ValBox>{invoiceNumber}</ValBox>
-            </td>
-            <td style={{ ...tdBase, width: '18%', fontWeight: 'bold', fontSize: '12px', borderLeft: '1.5px solid #000' }}>Transport Mode</td>
-            <td style={{ ...tdBase, width: '32%' }}>
-              <ValBox>{transportMode}</ValBox>
-            </td>
-          </tr>
-          <tr>
-            <td style={{ ...tdBase, fontWeight: 'bold', fontSize: '12px' }}>DATE</td>
-            <td style={{ ...tdBase }}>
-              <ValBox>{fmtDate(invoiceDate)}</ValBox>
-            </td>
-            <td style={{ ...tdBase, fontWeight: 'bold', fontSize: '12px', borderLeft: '1.5px solid #000' }}>Vehicle Number</td>
-            <td style={{ ...tdBase }}>
-              <ValBox>{vehicleNumber}</ValBox>
-            </td>
-          </tr>
-          <tr>
-            <td style={{ ...tdBase, fontWeight: 'bold', fontSize: '12px' }}>P.O. No</td>
-            <td style={{ ...tdBase }}>
-              <ValBox>{poNumber}</ValBox>
-            </td>
-            <td style={{ ...tdBase, fontWeight: 'bold', fontSize: '12px', borderLeft: '1.5px solid #000' }}>Place of Supply</td>
-            <td style={{ ...tdBase }}>
-              <ValBox>{placeOfSupply || 'BETAMCHERLA'}</ValBox>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      {/* ── Buyer / Consignee Details Section ──────────────────────────────── */}
-      <table style={{ width: '100%', borderCollapse: 'collapse', borderBottom: '1.5px solid #000', tableLayout: 'fixed' }}>
-        <tbody>
-          <tr>
-            <td colSpan={2} style={{
-              ...tdBase, width: '50%', fontWeight: 'bold', textAlign: 'center', fontSize: '12px', padding: '5px',
-            }}>
-              Details of Receiver (Billed To)
-            </td>
-            <td colSpan={2} style={{
-              ...tdBase, width: '50%', fontWeight: 'bold', textAlign: 'center', fontSize: '12px', borderLeft: '1.5px solid #000', padding: '5px',
-            }}>
-              Details of Consignee (Shipped To)
-            </td>
-          </tr>
-          <tr>
-            <td style={{ ...tdBase, width: '15%', fontWeight: 'bold' }}>Name</td>
-            <td style={{ ...tdBase, width: '35%', fontWeight: 'bold', fontSize: '13px' }}>{buyer.name}</td>
-            <td style={{ ...tdBase, width: '15%', fontWeight: 'bold', borderLeft: '1.5px solid #000' }}>Name</td>
-            <td style={{ ...tdBase, width: '35%', fontWeight: 'bold', fontSize: '13px' }}>{consignee.name}</td>
-          </tr>
-          <tr>
-            <td style={{ ...tdBase, fontWeight: 'bold' }}>Address</td>
-            <td style={{ ...tdBase }}>{buyer.address}</td>
-            <td style={{ ...tdBase, fontWeight: 'bold', borderLeft: '1.5px solid #000' }}>Address</td>
-            <td style={{ ...tdBase }}>{consignee.address}</td>
-          </tr>
-          <tr>
-            <td style={{ ...tdBase, fontWeight: 'bold' }}>State</td>
-            <td style={{ ...tdBase }}>{buyer.state}</td>
-            <td style={{ ...tdBase, fontWeight: 'bold', borderLeft: '1.5px solid #000' }}>State</td>
-            <td style={{ ...tdBase }}>{consignee.state}</td>
-          </tr>
-          <tr>
-            <td style={{ ...tdBase, fontWeight: 'bold' }}>State Code</td>
-            <td style={{ ...tdBase }}>{buyer.stateCode}</td>
-            <td style={{ ...tdBase, fontWeight: 'bold', borderLeft: '1.5px solid #000' }}>State Code</td>
-            <td style={{ ...tdBase }}>{consignee.stateCode}</td>
-          </tr>
-          <tr>
-            <td style={{ ...tdBase, fontWeight: 'bold' }}>GSTIN</td>
-            <td style={{ ...tdBase, fontWeight: 'bold' }}>{buyer.gstin}</td>
-            <td style={{ ...tdBase, fontWeight: 'bold', borderLeft: '1.5px solid #000' }}>GSTIN</td>
-            <td style={{ ...tdBase, fontWeight: 'bold' }}>{consignee.gstin}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      {/* ── Line Items Table ───────────────────────────────────────────────── */}
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead>
-          <tr style={{ textAlign: 'center', fontWeight: 'bold' }}>
-            <th rowSpan={2} style={{ ...thBase, width: '28%', fontSize: '12px' }}>Description of Goods</th>
-            <th rowSpan={2} style={{ ...thBase, width: '12%', fontSize: '12px' }}>HSN Code</th>
-            <th rowSpan={2} style={{ ...thBase, width: '7%', fontSize: '12px' }}>Qty<br />(Sqm)</th>
-            <th rowSpan={2} style={{ ...thBase, width: '7%', fontSize: '12px' }}>Rate</th>
-            <th rowSpan={2} style={{ ...thBase, width: '12%', fontSize: '12px' }}>Taxable<br />Value</th>
-            <th colSpan={2} style={{ ...thBase, width: '11%', fontSize: '12px' }}>SGST</th>
-            <th colSpan={2} style={{ ...thBase, width: '11%', fontSize: '12px' }}>CGST</th>
-            <th colSpan={2} style={{ ...thBase, width: '12%', fontSize: '12px' }}>IGST</th>
-          </tr>
-          <tr style={{ textAlign: 'center', fontWeight: 'bold' }}>
-            <th style={{ ...thBase, fontSize: '10px' }}>Rate</th>
-            <th style={{ ...thBase, fontSize: '10px' }}>Amount</th>
-            <th style={{ ...thBase, fontSize: '10px' }}>Rate</th>
-            <th style={{ ...thBase, fontSize: '10px' }}>Amount</th>
-            <th style={{ ...thBase, fontSize: '10px' }}>Rate</th>
-            <th style={{ ...thBase, fontSize: '10px' }}>Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lineItems.map((item, idx) => {
-            const amt = Math.round(Number(item.qty || 0) * Number(item.rate || 0) * 100) / 100;
-            return (
-              <tr key={idx} style={{ height: '24px' }}>
-                <td style={{ ...tdBase, textAlign: 'left', fontWeight: 'bold', fontSize: '12px' }}>{item.description}</td>
-                <td style={{ ...tdBase, textAlign: 'center', fontSize: '11px' }}>{item.hsnCode || ''}</td>
-                <td style={{ ...tdBase, textAlign: 'center', fontSize: '12px' }}>{item.qty}</td>
-                <td style={{ ...tdBase, textAlign: 'center', fontSize: '12px' }}>{item.rate}</td>
-                <td style={{ ...tdBase, textAlign: 'right', fontWeight: 'bold', fontSize: '12px' }}>{fmtCurrency(amt)}</td>
-                {taxType === 'CGST_SGST' ? (
-                  <>
-                    <td style={{ ...tdBase, textAlign: 'center', fontSize: '12px' }}>{halfRate}%</td>
-                    <td style={{ ...tdBase, textAlign: 'right', fontSize: '12px' }}>{fmtCurrency(amt * halfRate / 100)}</td>
-                    <td style={{ ...tdBase, textAlign: 'center', fontSize: '12px' }}>{halfRate}%</td>
-                    <td style={{ ...tdBase, textAlign: 'right', fontSize: '12px' }}>{fmtCurrency(amt * halfRate / 100)}</td>
-                    <td style={{ ...tdBase }} />
-                    <td style={{ ...tdBase }} />
-                  </>
-                ) : (
-                  <>
-                    <td style={{ ...tdBase }} />
-                    <td style={{ ...tdBase }} />
-                    <td style={{ ...tdBase }} />
-                    <td style={{ ...tdBase }} />
-                    <td style={{ ...tdBase, textAlign: 'center', fontSize: '12px' }}>{taxRate}%</td>
-                    <td style={{ ...tdBase, textAlign: 'right', fontSize: '12px' }}>{fmtCurrency(amt * Number(taxRate) / 100)}</td>
-                  </>
-                )}
-              </tr>
-            );
-          })}
-
-          {/* Blank padding rows to fill paper layout height */}
-          {Array.from({ length: BLANK_ROWS }).map((_, i) => (
-            <tr key={`blank-${i}`} style={{ height: '24px' }}>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
-              <td style={{ ...tdBase }}>&nbsp;</td>
+          <tr className="gst-sheet__party-spacer" aria-hidden="true"><td colSpan={4} /></tr>
+          {GST_PARTY_FIELDS.map(([label, key]) => (
+            <tr key={key} data-field={key}>
+              <th scope="row">{label}</th><td>{buyer[key]}</td>
+              <th scope="row">{label}</th><td>{consignee[key]}</td>
             </tr>
           ))}
+        </tbody>
+      </table>
 
-          {/* Packing & Taxable Value Row */}
-          <tr style={{ fontWeight: 'bold', height: '26px' }}>
-            <td colSpan={4} style={{ ...tdBase, textAlign: 'left', verticalAlign: 'middle', fontSize: '11px' }}>
-              {packing && packing.totalCrates ? (
-                <>
-                  TOTAL {packing.totalCrates} CRTS({Number(packing.piecesPerCrate || 0).toFixed(2)} pcs / Crate)
-                </>
-              ) : null}
-            </td>
-            <td style={{ ...tdBase, textAlign: 'right', fontWeight: 'bold', fontSize: '12px' }}>{fmtCurrency(taxableValue)}</td>
-            {taxType === 'CGST_SGST' ? (
-              <>
-                <td style={{ ...tdBase, textAlign: 'center', fontSize: '12px' }}>{halfRate}%</td>
-                <td style={{ ...tdBase, textAlign: 'right', fontSize: '12px' }}>{fmtCurrency(taxAmount / 2)}</td>
-                <td style={{ ...tdBase, textAlign: 'center', fontSize: '12px' }}>{halfRate}%</td>
-                <td style={{ ...tdBase, textAlign: 'right', fontSize: '12px' }}>{fmtCurrency(taxAmount / 2)}</td>
-                <td style={{ ...tdBase }} />
-                <td style={{ ...tdBase }} />
-              </>
-            ) : (
-              <>
-                <td style={{ ...tdBase }} />
-                <td style={{ ...tdBase }} />
-                <td style={{ ...tdBase }} />
-                <td style={{ ...tdBase }} />
-                <td style={{ ...tdBase, textAlign: 'center', fontSize: '12px' }}>{taxRate}%</td>
-                <td style={{ ...tdBase, textAlign: 'right', fontSize: '12px' }}>{fmtCurrency(taxAmount)}</td>
-              </>
-            )}
-          </tr>
-
-          {/* Amount in Words + Total Row */}
-          <tr style={{ fontWeight: 'bold', height: '36px' }}>
-            <td colSpan={7} style={{
-              ...tdBase, textAlign: 'left', verticalAlign: 'middle', paddingLeft: '8px', fontSize: '11px', textTransform: 'uppercase',
-            }}>
-              {amountInWords}
-            </td>
-            <td colSpan={2} style={{ ...tdBase, textAlign: 'center', verticalAlign: 'middle', fontSize: '12px' }}>TOTAL</td>
-            <td colSpan={2} style={{
-              ...tdBase, textAlign: 'right', verticalAlign: 'middle', paddingRight: '8px', fontSize: '16px', fontWeight: 'bold',
-            }}>
-              {fmtCurrency(grandTotal)}
-            </td>
-          </tr>
-
-          {/* Signature Block */}
+      <table className="gst-sheet__goods" aria-label="Goods and GST totals">
+        <colgroup>{GST_GRID_WIDTHS.map((width, index) => <col style={{width: `${width / 535 * 100}%`}} key={index} />)}</colgroup>
+        <thead>
+          {exportDraft && <tr className="gst-sheet__repeat-draft"><th colSpan={11}>{draftLabel}</th></tr>}
           <tr>
-            <td colSpan={7} style={{ ...tdBase, height: '65px', verticalAlign: 'bottom', borderBottom: 'none' }}>
-              &nbsp;
-            </td>
-            <td colSpan={4} style={{
-              ...tdBase, textAlign: 'right', verticalAlign: 'top', padding: '8px 10px', borderBottom: 'none',
-            }}>
-              <div style={{ fontWeight: 'bold', fontSize: '13px' }}>For : {seller.name || 'SWAMY SLABS INDUSTRIES'}</div>
-              <div style={{ marginTop: '40px', textAlign: 'right', fontSize: '12px', fontWeight: 'normal' }}>Proprietor</div>
-            </td>
+            <th rowSpan={2} scope="col">Description of Goods</th>
+            <th rowSpan={2} scope="col">HSN Code</th>
+            <th rowSpan={2} scope="col">Qty{mainUnit && <><br />({mainUnit})</>}</th>
+            <th rowSpan={2} scope="col">{firstRateLabel}</th>
+            <th rowSpan={2} scope="col">{exportDraft ? <>Amount{currency && <><br />({currency})</>}</> : <>Taxable<br />Value</>}</th>
+            {GST_TAX_LABELS.map(tax => <th colSpan={2} scope="colgroup" key={tax}>{tax}</th>)}
+          </tr>
+          <tr>{GST_TAX_LABELS.flatMap(tax => ['Rate', 'Amount'].map(part => <th key={tax + part} scope="col">{part}</th>))}</tr>
+        </thead>
+        <tbody>
+          {lineItems.slice(0, split).map(renderItem)}
+          {Array.from({length: Math.max(0, GST_GOODS_ROW_SLOTS - lineItems.length)}, (_, i) => (
+            <tr className="gst-sheet__blank" key={i} aria-hidden="true">{GST_GRID_WIDTHS.map((_, col) => <td key={col} />)}</tr>
+          ))}
+        </tbody>
+        <tbody className="gst-sheet__totals">
+          {lineItems.slice(split).map(renderItem)}
+          <tr className="gst-sheet__subtotal">
+            <th scope="row">{Number(packing?.totalCrates) > 0 ? `TOTAL ${packing.totalCrates} CRTS` : totalLabel}</th>
+            <td /><td /><td />
+            <td>{gstAmount(taxableValue)}</td>
+            {quantities.map((val, index) => <td key={index}>{index % 2 ? gstAmount(val) : val}</td>)}
+          </tr>
+          <tr className="gst-sheet__separator" aria-hidden="true"><td colSpan={11} /></tr>
+          <tr className="gst-sheet__total">
+            <td colSpan={6}>{amountInWords}</td>
+            <th scope="row">{totalLabel}</th>
+            <td colSpan={4}>{gstAmount(grandTotal)}{currency && <> {currency}</>}</td>
+          </tr>
+          <tr className="gst-sheet__sign">
+            <td colSpan={11}><div>For :{seller.name && ` ${seller.name}`}</div><div>{exportDraft ? 'Draft only. Not signed.' : 'Proprietor'}</div></td>
           </tr>
         </tbody>
       </table>
-    </div>
+      {exportDraft && <p className="gst-sheet__draft-note">Commercial amounts only. GST, INR valuation, statutory numbers and signatures are not issued by this draft.</p>}
+    </article>
   );
 }
-
-// ── Value Pill Box Component ──────────────────────────────────────────────────
-function ValBox({ children }) {
-  return (
-    <div style={{
-      border: '1.5px solid #000',
-      borderRadius: '4px',
-      padding: '2px 10px',
-      fontWeight: 'bold',
-      fontSize: '12px',
-      display: 'inline-block',
-      width: '100%',
-      boxSizing: 'border-box',
-      background: '#fff',
-    }}>
-      {children || <>&nbsp;</>}
-    </div>
-  );
-}
-
-const tdBase = {
-  border: '1px solid #000',
-  padding: '4px 6px',
-  verticalAlign: 'middle',
-};
-
-const thBase = {
-  border: '1px solid #000',
-  padding: '5px 6px',
-  verticalAlign: 'middle',
-  background: '#fff',
-};

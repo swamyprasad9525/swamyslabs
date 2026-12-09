@@ -1,13 +1,16 @@
 import mongoose from 'mongoose';
+import { exportLayoutFields, exportSizeLimit } from '../../src/lib/exportLayoutFields.js';
 const { Schema } = mongoose;
 const itemSchema = new Schema({
   description: { type: String, maxlength: 240, required: true },
+  size: { type: String, maxlength: exportSizeLimit },
   hsn: { type: String, maxlength: 8 },
   unit: { type: String, maxlength: 20, required: true },
   quantity: { type: Number, min: 0.000001, max: 1e8, required: true },
   unitPrice: { type: Number, min: 0, max: 1e9, required: true },
 }, { _id: false });
 const schema = new Schema({
+  ...Object.fromEntries(exportLayoutFields.map(([name, , maxlength]) => [name, { type: String, maxlength }])),
   invoiceDate: { type: String, maxlength: 10 },
   buyerName: { type: String, maxlength: 160 },
   buyerAddress: { type: String, maxlength: 500 },

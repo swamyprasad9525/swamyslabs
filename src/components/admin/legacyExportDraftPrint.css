@@ -1,0 +1,59 @@
+@page {
+  size: A4 portrait;
+  margin: 19mm 18.5mm 11mm;
+  @top-center {
+    content: "DRAFT / NOT FOR ISSUE";
+    font: bold 9pt Arial, Helvetica, sans-serif;
+    letter-spacing: .06em;
+  }
+}
+
+html, body {
+  padding: 0;
+  margin: 0;
+  background: #fff;
+  color: #000;
+}
+
+@media print {
+  html, body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .legacy-export-draft-paper {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .legacy-draft-continued-warning {
+    display: table-row;
+  }
+
+  /* Repeat the notice with the item headers, including in engines that
+     disregard the page-margin box above. Never overlay line amounts. */
+  .legacy-export-draft-paper .legacy-draft-continued-warning th {
+    border-top: 1px solid #222 !important;
+    padding: .8mm;
+    letter-spacing: .045em;
+  }
+
+  .legacy-export-draft-paper thead {
+    display: table-header-group;
+  }
+
+  .legacy-export-draft-paper tfoot {
+    display: table-row-group;
+  }
+
+  .legacy-export-draft-paper tr,
+  .legacy-export-draft-paper .legacy-draft-warning,
+  .legacy-export-draft-paper .legacy-draft-review {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
