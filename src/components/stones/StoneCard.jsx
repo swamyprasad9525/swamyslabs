@@ -5,8 +5,8 @@ import MaterialArtwork from './MaterialArtwork';
 export default function StoneCard({ stone, headingLevel = 2 }) {
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
   return (
-    <article className="group min-w-0 bg-white ring-1 ring-[#dbe0d8] transition-shadow hover:shadow-lg">
-      <Link to={`/stones/${stone.slug}`} className="block h-full" aria-label={`Explore ${stone.name}`}>
+    <article className="group min-w-0 overflow-hidden rounded-2xl bg-white ring-1 ring-[#d8dfd3] transition-shadow hover:shadow-[0_16px_38px_-20px_#34483b85]">
+      <Link to={`/stones/${stone.slug}`} className="block h-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-label={`Explore ${stone.name}`}>
         <MaterialArtwork material={stone} className="aspect-[16/11]" />
         <div className="flex justify-between gap-3 px-5 py-5 sm:p-6">
           <div>

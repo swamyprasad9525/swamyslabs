@@ -65,3 +65,14 @@ The build keeps the 17 referenced WebP catalog photos and removes unused duplica
 Rotate any credentials exposed in history, verify the deployment and email/CRM flow against
 a test environment, confirm who can handle leads, and review real product photos. Publishing,
 connecting analytics dashboards, sharing buyer information and exporting CRM records are outside this change.
+
+## Homepage and staff access recommendation
+
+The homepage leads with material photography, a clear trade quote action and three
+buyer-selectable reference examples. All original product listings remain in the catalog.
+The images are labeled as reference material until the company supplies actual photos.
+
+Recommend one small **Staff sign-in** link in the global public footer's bottom utility
+row (right on desktop, after the copyright line on mobile). Link directly to
+`/admin/login`; keep it out of the buyer header and hero. This recommendation does
+not add a link or change any authentication or indexing controls.
