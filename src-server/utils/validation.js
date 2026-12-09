@@ -8,6 +8,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^\+?[0-9]{10,15}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const RFQ_UNITS = new Set(['m²', 'ft²', 'pieces', 'linear metres', 'tonnes', 'containers']);
 
 const PUBLIC_FORBIDDEN_FIELDS = [
   'stage',
@@ -137,9 +138,62 @@ export function validateEnquiry(body) {
   return { value };
 }
 
+function validatePublicQuote(body) {
+  const submission = validateSubmissionId(body.submissionId);
+  if (submission.error) return submission;
+  const name = cleanString(body.customerName, 120);
+  const company = cleanString(body.company, 160);
+  const email = cleanString(body.email, 254).toLowerCase();
+  const phoneInput = cleanString(body.phoneNumber, 30);
+  const phone = normalizePhone(phoneInput);
+  const stoneName = cleanString(body.productName, 150);
+  const quantity = cleanString(body.quantity, 24);
+  const quantityUnit = cleanString(body.quantityUnit, 24);
+  const country = cleanString(body.destinationCountry, 100);
+  const port = cleanString(body.destinationPort, 120);
+
+  if (body.source !== 'STONE_ENQUIRY') return { error: 'Invalid quotation source.' };
+  if (!name || !company) return { error: 'Your name and company are required.' };
+  if (!EMAIL_PATTERN.test(email)) return { error: 'A valid work email is required.' };
+  if ((body.phoneNumber != null && typeof body.phoneNumber !== 'string') || (phoneInput && !PHONE_PATTERN.test(phone))) {
+    return { error: 'Enter a valid phone number or leave it blank.' };
+  }
+  if (!stoneName) return { error: 'Enter a stone or describe the material you need.' };
+  if (!/^\d+(?:\.\d{1,3})?$/.test(quantity) || Number(quantity) <= 0
+    || Number(quantity) > 10_000_000 || !RFQ_UNITS.has(quantityUnit)) {
+    return { error: 'Enter a positive quantity and select its unit.' };
+  }
+  if (!country) return { error: 'A destination country is required.' };
+
+  return {
+    value: {
+      submissionId: submission.value,
+      source: 'STONE_ENQUIRY',
+      contact: { name, company, email, phone },
+      project: {
+        location: [country, port].filter(Boolean).join(' · ').slice(0, 200),
+        destinationCountry: country,
+        destinationPort: port,
+        message: cleanString(body.message, 3000),
+        sourcePage: '/contact',
+      },
+      materialContext: {
+        stoneName,
+        finish: cleanString(body.selectedFinish, 120),
+        thickness: cleanString(body.thickness, 50),
+        format: cleanString(body.format, 160),
+        quantity,
+        quantityUnit,
+      },
+    },
+  };
+}
+
 export function validatePublicEnquiry(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'Invalid request.' };
   if (containsForbiddenPublicFields(body)) return { error: 'Unsupported public submission field.' };
+
+  if (body.requestType === 'TRADE_QUOTE') return validatePublicQuote(body);
 
   const base = validateEnquiry(body);
   if (base.error) return base;

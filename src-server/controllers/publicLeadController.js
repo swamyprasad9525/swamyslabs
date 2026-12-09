@@ -40,8 +40,8 @@ export async function submitEnquiryLead(req, res) {
     const upload = validateAndNormalizeUpload(req.file);
     if (upload.error) return res.status(400).json({ error: upload.error });
     return await persistAndRespond(req, res, validation, upload.file);
-  } catch (error) {
-    console.error('Enquiry persistence error:', error?.message || 'Unknown error');
+  } catch {
+    console.error('Enquiry persistence failed.');
     return res.status(500).json({ error: 'Failed to process enquiry.' });
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseInvoiceListQuery, validateEnquiry, validateInvoiceInput } from './validation.js';
+import { parseInvoiceListQuery, validateEnquiry, validateInvoiceInput, validatePublicEnquiry } from './validation.js';
 import { getInvoice } from '../controllers/invoiceController.js';
 
 describe('request validation helpers', () => {
@@ -43,6 +43,40 @@ describe('request validation helpers', () => {
       company: 'Studio',
       projectLocation: 'Hyderabad',
     });
+  });
+
+  const tradeQuote = {
+    requestType: 'TRADE_QUOTE', source: 'STONE_ENQUIRY', customerName: 'Trade buyer',
+    company: 'Example Stone Outlet', email: 'PURCHASING@example.com',
+    productName: 'Tandur Yellow Limestone', quantity: '82.5', quantityUnit: 'm²',
+    destinationCountry: 'United Kingdom', destinationPort: 'Felixstowe',
+    format: 'Paving, 600 × 400 mm', selectedFinish: 'Tumbled', thickness: '20 mm',
+  };
+
+  it('accepts an email-only trade quote and retains the buyer specification', () => {
+    const result = validatePublicEnquiry(tradeQuote);
+    expect(result.error).toBeUndefined();
+    expect(result.value).toMatchObject({
+      source: 'STONE_ENQUIRY',
+      contact: { company: 'Example Stone Outlet', email: 'purchasing@example.com', phone: '' },
+      project: { location: 'United Kingdom · Felixstowe', destinationCountry: 'United Kingdom', destinationPort: 'Felixstowe', sourcePage: '/contact' },
+      materialContext: { stoneName: 'Tandur Yellow Limestone', format: 'Paving, 600 × 400 mm', quantity: '82.5', quantityUnit: 'm²', finish: 'Tumbled', thickness: '20 mm' },
+    });
+  });
+
+  it.each([
+    ['company', ''], ['email', 'missing-at'], ['quantity', '0'],
+    ['quantity', '1e4'], ['quantity', '1.0001'], ['quantityUnit', 'unknown'],
+    ['phoneNumber', 'not-a-number'], ['destinationCountry', ''],
+    ['source', 'PROJECT_PLANNER'], ['stage', 'READY_FOR_QUOTATION'],
+  ])('rejects malformed or unauthorized quote field %s', (field, value) => {
+    expect(validatePublicEnquiry({ ...tradeQuote, [field]: value }).error).toBeTruthy();
+  });
+
+  it('keeps a phone requirement for non-trade enquiry clients', () => {
+    const legacy = { ...tradeQuote, requestType: undefined, phoneNumber: '' };
+    expect(validatePublicEnquiry(legacy).error).toMatch(/phone/i);
+    expect(validatePublicEnquiry({ ...legacy, phoneNumber: '+441234567890' }).error).toBeUndefined();
   });
 
   it('returns 400 for malformed invoice IDs without querying MongoDB', async () => {

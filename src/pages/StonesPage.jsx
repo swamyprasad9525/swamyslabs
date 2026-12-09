@@ -11,7 +11,8 @@ import {
 } from '../components/stones/GalleryFilters';
 import SEO from '../components/SEO';
 import { ActionLink, Container, Eyebrow } from '../components/ui/DesignPrimitives';
-import { filterStones, getAllStones, searchStones, sortStones } from '../lib/catalog';
+import { filterStones, searchStones, sortStones } from '../lib/catalog';
+import { buyerMaterials } from '../lib/buyerCatalog';
 
 const readValues = value => {
   const values = Array.isArray(value) ? value : value ? [value] : [];
@@ -41,7 +42,7 @@ const FILTER_LABELS = {
 };
 
 export default function StonesPage() {
-  const stones = useMemo(() => getAllStones(), []);
+  const stones = buyerMaterials;
   const options = useMemo(() => getFilterOptions(stones), [stones]);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -67,19 +68,19 @@ export default function StonesPage() {
   return (
     <main className="bg-[var(--color-background)]">
       <SEO
-        title="Natural Stone Gallery"
+        title="Selected Indian Limestone & Stone Materials"
         description="Explore Swamy Slabs natural stone materials for architectural, landscape, interior and exterior project applications."
-        canonicalUrl="https://swamyslabs.vercel.app/stones"
+        canonicalPath="/stones"
       />
 
-      <section className="border-b border-white/10 bg-[var(--color-ink)] py-16 text-white sm:py-20 lg:py-24">
+      <section className="border-b border-white/10 bg-[#173027] py-16 text-white sm:py-20 lg:py-24">
         <Container size="wide">
           <Eyebrow className="text-[#c7935f]">Stone collection</Eyebrow>
           <h1 className="type-display-lg mt-5 max-w-5xl text-balance text-white">
-            Natural Stone for Architecture and Landscape
+            Indian limestone, slabs and paving
           </h1>
           <p className="type-body-lg mt-7 max-w-2xl text-stone-300">
-            Explore natural stone surfaces by material, finish and project application. Final dimensions, finish suitability and availability are confirmed during quotation.
+            Browse selected materials and previously documented formats. Request current stock photos, dimensions and finishes with your quote.
           </p>
         </Container>
       </section>
@@ -189,8 +190,8 @@ export default function StonesPage() {
 
               {results.length > 0 ? (
                 <div className="mt-8 grid grid-cols-1 gap-x-5 gap-y-12 sm:grid-cols-2 xl:grid-cols-3 xl:gap-x-7 xl:gap-y-16">
-                  {results.map((stone, index) => (
-                    <StoneCard key={stone.id} stone={stone} imageLoading={index === 0 ? 'eager' : 'lazy'} />
+                  {results.map(stone => (
+                    <StoneCard key={stone.id} stone={stone} />
                   ))}
                 </div>
               ) : (
@@ -213,7 +214,7 @@ export default function StonesPage() {
         </Container>
       </section>
 
-      <section className="bg-[var(--color-ink)] py-16 text-white sm:py-20">
+      <section className="bg-[#173027] py-16 text-white sm:py-20">
         <Container size="wide" className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <div className="max-w-3xl">
             <Eyebrow className="text-[#c7935f]">Project-specific selection</Eyebrow>

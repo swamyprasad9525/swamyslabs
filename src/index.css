@@ -206,3 +206,25 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Swamy Slabs trade site */
+.buyer-action {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 48px;
+  justify-content: center;
+  gap: .65rem;
+  padding: .65rem 1rem;
+  font-size: .84rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+  transition: background-color .18s, color .18s;
+}
+.buyer-action:focus-visible { outline: 2px solid #aa7143; outline-offset: 4px; }
+.buyer-action-dark { background:#214737; color:#fff; }
+.buyer-action-dark:hover { background:#142f24; }
+.buyer-action-light { background:#e8c59d; color:#172b22; }
+.buyer-action-light:hover { background:#f4dbb9; }
+.buyer-action-outline { border-color:#b3cbb5; color:#f1f4ed; }
+.buyer-action-outline:hover { background:#f1f4ed; color:#172b22; }

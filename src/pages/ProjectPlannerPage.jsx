@@ -6,7 +6,7 @@ import MaterialPreview from '../components/planner/MaterialPreview';
 import PlannerSummary from '../components/planner/PlannerSummary';
 import SEO from '../components/SEO';
 import { Container, Eyebrow, Section } from '../components/ui/DesignPrimitives';
-import { getAllStones, getStoneBySlug } from '../lib/catalog';
+import { buyerMaterials, getBuyerMaterial } from '../lib/buyerCatalog';
 import {
   MAX_PLANNING_ALLOWANCE_PERCENT,
   MAX_PROJECT_AREA_SQ_FT,
@@ -22,7 +22,7 @@ import {
 
 const STORAGE_KEY = 'swamy-slabs:project-planner:v1';
 const WHATSAPP_NUMBER = '919381260584';
-const catalog = getAllStones();
+const catalog = buyerMaterials;
 
 const numberFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 2,
@@ -218,8 +218,8 @@ export default function ProjectPlannerPage() {
   const querySlug = searchParams.get('stone');
   const [planner, setPlanner] = useState(() => {
     const stored = readStoredState();
-    const queryStone = querySlug ? getStoneBySlug(querySlug) : null;
-    const storedStone = getStoneBySlug(stored.stoneSlug);
+    const queryStone = querySlug ? getBuyerMaterial(querySlug) : null;
+    const storedStone = getBuyerMaterial(stored.stoneSlug);
     const initialStone = querySlug ? queryStone : storedStone;
     const baseState = queryStone && queryStone.slug !== stored.stoneSlug
       ? { ...stored, stoneSlug: queryStone.slug, finish: null, thickness: null, application: null }
@@ -230,7 +230,7 @@ export default function ProjectPlannerPage() {
 
   useEffect(() => {
     if (!querySlug) return;
-    const queryStone = getStoneBySlug(querySlug);
+    const queryStone = getBuyerMaterial(querySlug);
 
     if (!queryStone && planner.stoneSlug) {
       setPlanner((current) => reconcileStoneFields(current, null, true));
@@ -251,7 +251,7 @@ export default function ProjectPlannerPage() {
   }, [planner]);
 
   const calculation = useMemo(() => {
-    const selectedStone = getStoneBySlug(planner.stoneSlug);
+    const selectedStone = getBuyerMaterial(planner.stoneSlug);
     const validation = validateEstimatorInput({
       ...planner,
       requireStone: false,
@@ -339,7 +339,7 @@ export default function ProjectPlannerPage() {
   const update = (field, value) => setPlanner((current) => ({ ...current, [field]: value }));
 
   const selectStone = (slug) => {
-    const stone = getStoneBySlug(slug);
+    const stone = getBuyerMaterial(slug);
     setPlanner((current) => editableState(reconcileStoneFields(current, stone, true)));
     setSearchParams(stone ? { stone: stone.slug } : {}, { replace: true });
   };

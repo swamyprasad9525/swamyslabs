@@ -1,111 +1,117 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import {
-  BriefcaseBusiness,
-  ExternalLink,
+  ArrowUpRight,
+  Boxes,
+  ChevronRight,
   FileText,
+  Inbox,
   LayoutDashboard,
+  Layers3,
   LogOut,
   Menu,
-  PackageSearch,
   Plus,
-  ShieldCheck,
   Users,
   X,
 } from 'lucide-react';
+import { Helmet } from 'react-helmet-async';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAdmin } from '../../context/AdminContext';
 
-const NAV_ITEMS = [
-  { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard, end: true },
-  { label: 'CRM', path: '/admin/crm', icon: BriefcaseBusiness },
-  { label: 'Customers', path: '/admin/customers', icon: Users },
-  { label: 'Inventory', path: '/admin/inventory', icon: PackageSearch },
-  { label: 'Invoices', path: '/admin/invoices', icon: FileText },
+const NAV_GROUPS = [
+  {
+    label: 'Sales',
+    items: [
+      { label: 'Overview', path: '/admin/dashboard', icon: LayoutDashboard, end: true },
+      { label: 'Enquiry pipeline', path: '/admin/crm', icon: Inbox },
+      { label: 'Customers', path: '/admin/customers', icon: Users },
+    ],
+  },
+  { label: 'Operations', items: [{ label: 'Inventory', path: '/admin/inventory', icon: Boxes }] },
+  {
+    label: 'Domestic GST',
+    items: [
+      { label: 'GST invoices', path: '/admin/invoices', icon: FileText, end: true },
+      { label: 'New GST invoice', path: '/admin/invoices/new', icon: Plus, end: true },
+    ],
+  },
 ];
 
-const SECTION_LABELS = [
-  { prefix: '/admin/dashboard', label: 'Dashboard' },
-  { prefix: '/admin/crm', label: 'CRM' },
-  { prefix: '/admin/customers', label: 'Customers' },
-  { prefix: '/admin/inventory', label: 'Inventory' },
-  { prefix: '/admin/invoices', label: 'Invoices' },
-];
-
-const focusableSelector = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
+const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function AdminRouteFallback() {
   return (
-    <div className="grid min-h-[45vh] place-items-center" role="status" aria-live="polite">
-      <div className="flex items-center gap-3 text-sm font-semibold text-stone-600">
-        <span className="h-6 w-6 animate-spin rounded-full border-2 border-stone-300 border-t-amber-600 motion-reduce:animate-none" />
-        <span>Loading admin page&hellip;</span>
+    <div className="grid min-h-[42vh] place-items-center" role="status">
+      <div className="flex items-center gap-3 text-sm font-semibold text-stone-700">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-stone-300 border-t-amber-700 motion-reduce:animate-none" aria-hidden="true" />
+        Loading workspace…
       </div>
     </div>
   );
 }
 
-function SidebarLink({ item, onNavigate }) {
+function SidebarLink({ item, onNavigate, selected }) {
   const Icon = item.icon;
-
   return (
     <NavLink
       to={item.path}
       end={item.end}
       onClick={onNavigate}
       className={({ isActive }) => [
-        'flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold no-underline transition-colors',
-        isActive
-          ? 'bg-amber-400 text-stone-950 shadow-sm shadow-amber-950/20'
-          : 'text-stone-300 hover:bg-stone-800 hover:text-white',
+        'group flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-semibold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300',
+        isActive || selected
+          ? 'border-amber-300/20 bg-amber-200/10 text-amber-100'
+          : 'border-transparent text-stone-300 hover:bg-white/8 hover:text-white',
       ].join(' ')}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{item.label}</span>
+      <span className="flex-1">{item.label}</span>
+      <ChevronRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-70" aria-hidden="true" />
     </NavLink>
   );
 }
 
 export default function AdminLayout() {
   const { logout } = useAdmin();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const drawerRef = useRef(null);
   const menuButtonRef = useRef(null);
-
-  const sectionLabel = useMemo(
-    () => SECTION_LABELS.find(({ prefix }) => location.pathname.startsWith(prefix))?.label || 'Admin Portal',
-    [location.pathname],
-  );
+  const contentRef = useRef(null);
+  const shellRef = useRef(null);
+  const currentGroup = NAV_GROUPS.find(({ items }) => items.some(({ path }) => pathname === path || pathname.startsWith(path + '/')));
+  const currentItem = currentGroup?.items.findLast(({ path }) => pathname === path || pathname.startsWith(path + '/'));
+  const sectionLabel = currentItem?.label || 'Workspace';
 
   const closeDrawer = (restoreFocus = false) => {
     setMobileOpen(false);
-    if (restoreFocus) {
-      window.requestAnimationFrame(() => menuButtonRef.current?.focus());
-    }
+    if (restoreFocus) window.requestAnimationFrame(() => menuButtonRef.current?.focus());
+  };
+
+  const finishNavigation = () => {
+    if (!mobileOpen) return;
+    setMobileOpen(false);
+    window.requestAnimationFrame(() => contentRef.current?.focus());
   };
 
   useEffect(() => {
     if (!mobileOpen) return undefined;
 
+    const desktop = window.matchMedia('(min-width: 768px)');
+    if (desktop.matches) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const shell = shellRef.current;
+    if (shell) shell.inert = true;
 
     const drawer = drawerRef.current;
-    const firstFocusable = drawer?.querySelector(focusableSelector);
-    firstFocusable?.focus();
+    drawer?.querySelector(focusableSelector)?.focus();
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        closeDrawer(true);
+        setMobileOpen(false);
+        window.requestAnimationFrame(() => menuButtonRef.current?.focus());
         return;
       }
 
@@ -113,20 +119,24 @@ export default function AdminLayout() {
       const focusable = [...drawer.querySelectorAll(focusableSelector)];
       if (!focusable.length) return;
 
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && document.activeElement === focusable[0]) {
         event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+        focusable.at(-1).focus();
+      } else if (!event.shiftKey && document.activeElement === focusable.at(-1)) {
         event.preventDefault();
-        first.focus();
+        focusable[0].focus();
       }
     };
+    const handleResize = (event) => {
+      if (event.matches) setMobileOpen(false);
+    };
 
+    desktop.addEventListener('change', handleResize);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      if (shell) shell.inert = false;
+      desktop.removeEventListener('change', handleResize);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [mobileOpen]);
@@ -137,11 +147,16 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="admin-shell min-h-screen bg-stone-100 font-sans text-stone-900">
+    <div className="admin-shell min-h-screen bg-[#f5f3ef] font-sans text-stone-900">
+      <Helmet>
+        <title>{sectionLabel} | Swamy Slabs Operations</title>
+        <meta name="robots" content="noindex, nofollow" />
+      </Helmet>
       {mobileOpen && (
         <button
           type="button"
-          className="no-print fixed inset-0 z-40 h-full w-full cursor-default bg-stone-950/70 backdrop-blur-sm md:hidden"
+          tabIndex={-1}
+          className="no-print fixed inset-0 z-40 h-full w-full cursor-default bg-stone-950/65 backdrop-blur-[2px] md:hidden"
           aria-label="Close admin navigation"
           onClick={() => closeDrawer(true)}
         />
@@ -151,119 +166,100 @@ export default function AdminLayout() {
         ref={drawerRef}
         id="admin-navigation"
         aria-label="Admin navigation"
-        className={`no-print fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-stone-800 bg-stone-950 text-white shadow-2xl transition-transform duration-200 ease-out md:translate-x-0 ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        role={mobileOpen ? 'dialog' : undefined}
+        aria-modal={mobileOpen ? true : undefined}
+        className={`no-print fixed inset-y-0 left-0 z-50 flex w-64 max-w-[calc(100vw-2rem)] flex-col border-r border-white/10 bg-[#1d241e] text-white shadow-xl transition-transform duration-200 ease-out motion-reduce:transition-none md:visible md:translate-x-0 md:shadow-none ${
+          mobileOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-stone-800 px-4">
+        <div className="flex min-h-20 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4">
           <Link
             to="/admin/dashboard"
-            onClick={() => closeDrawer()}
-            className="flex min-h-11 items-center gap-2.5 text-white no-underline"
+            onClick={finishNavigation}
+            className="flex min-h-11 items-center gap-3 rounded-lg text-white no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-400 text-stone-950 shadow-lg shadow-amber-500/10">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-[#c5ac81]/55 bg-[#343b2d] text-[#e2c99b]">
+              <Layers3 className="size-5" aria-hidden="true" />
             </span>
             <span>
-              <span className="block text-sm font-black tracking-tight">
-                SWAMY <span className="text-amber-400">SLABS</span>
-              </span>
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-500">
-                Admin workspace
-              </span>
+              <span className="block text-sm font-bold tracking-tight">Swamy Slabs</span>
+              <span className="block text-[10px] font-medium uppercase tracking-[.18em] text-stone-300">Operations</span>
             </span>
           </Link>
 
           <button
             type="button"
-            className="grid h-11 w-11 place-items-center rounded-lg text-stone-400 hover:bg-stone-800 hover:text-white md:hidden"
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-stone-300 hover:bg-white/10 hover:text-white md:hidden"
             aria-label="Close admin navigation"
             onClick={() => closeDrawer(true)}
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <X className="size-5" aria-hidden="true" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-5" aria-label="Primary admin navigation">
-          {NAV_ITEMS.map((item) => (
-            <SidebarLink key={item.path} item={item} onNavigate={() => closeDrawer()} />
+        <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-6" aria-label="Primary admin navigation">
+          {NAV_GROUPS.map(({ label, items }) => (
+            <div key={label}>
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-stone-400">{label}</p>
+              <div className="space-y-1">
+                {items.map((item) => (
+                  <SidebarLink key={item.path} item={item} selected={currentItem === item} onNavigate={finishNavigation} />
+                ))}
+              </div>
+            </div>
           ))}
-
-          <div className="my-4 border-t border-stone-800" />
-
-          <Link
-            to="/admin/invoices/new"
-            onClick={() => closeDrawer()}
-            className="flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-stone-300 no-underline transition-colors hover:bg-stone-800 hover:text-white"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New invoice</span>
-          </Link>
         </nav>
 
-        <div className="space-y-1 border-t border-stone-800 p-3">
+        <div className="space-y-1 border-t border-white/10 p-3">
           <Link
             to="/"
             target="_blank"
             rel="noreferrer"
-            className="flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-stone-400 no-underline hover:bg-stone-800 hover:text-white"
+            className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-stone-300 no-underline hover:bg-white/8 hover:text-white"
           >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            <span>View public site</span>
+            <ArrowUpRight className="size-4" aria-hidden="true" />
+            <span>Public website</span>
+            <span className="sr-only"> (opens in a new tab)</span>
           </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold text-rose-300 hover:bg-rose-500/10 hover:text-rose-200"
+            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-stone-300 hover:bg-white/8 hover:text-white"
           >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>Sign out</span>
+            <LogOut className="size-4" aria-hidden="true" />
+            Sign out
           </button>
         </div>
       </aside>
 
-      <div className="admin-shell__main min-h-screen md:pl-64">
-        <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between border-b border-stone-200 bg-white/95 px-4 shadow-sm backdrop-blur sm:px-6">
+      <div ref={shellRef} className="admin-shell__main min-h-screen md:pl-64">
+        <header className="no-print sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-[#e5e0d6] bg-[#fbfaf7]/95 px-4 backdrop-blur sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               ref={menuButtonRef}
               type="button"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-stone-200 text-stone-700 hover:border-stone-300 hover:bg-stone-100 md:hidden"
+              className="grid size-11 shrink-0 place-items-center rounded-lg border border-stone-300 text-stone-700 hover:bg-stone-100 md:hidden"
               aria-label="Open admin navigation"
               aria-controls="admin-navigation"
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen(true)}
             >
-              <Menu className="h-5 w-5" aria-hidden="true" />
+              <Menu className="size-5" aria-hidden="true" />
             </button>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-stone-400">Swamy Slabs</p>
-              <p className="truncate text-sm font-black text-stone-900 sm:text-base">{sectionLabel}</p>
-            </div>
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
+              <Link to="/admin/dashboard" className="hidden shrink-0 font-medium text-stone-600 no-underline hover:underline sm:inline">Operations</Link>
+              <ChevronRight aria-hidden="true" className="hidden size-3 shrink-0 text-stone-500 sm:block" />
+              <span aria-current="page" className="truncate font-semibold text-stone-950">{sectionLabel}</span>
+            </nav>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Link
-              to="/"
-              target="_blank"
-              rel="noreferrer"
-              className="hidden min-h-11 items-center gap-2 rounded-xl px-3 text-xs font-bold text-stone-600 no-underline hover:bg-stone-100 hover:text-stone-950 sm:flex"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              <span>Public site</span>
-            </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="hidden min-h-11 items-center gap-2 rounded-xl px-3 text-xs font-bold text-stone-600 hover:bg-rose-50 hover:text-rose-700 md:flex"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span>Sign out</span>
-            </button>
-          </div>
+          <span className="flex shrink-0 items-center gap-2 rounded-md border border-[#e3ded4] bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700">
+            <span className="size-1.5 rounded-full bg-[#4c6b54]" aria-hidden="true" />
+            Staff workspace
+          </span>
         </header>
 
-        <main className="admin-shell__content min-w-0 p-4 sm:p-6 lg:p-8">
+        <main ref={contentRef} id="admin-main-content" tabIndex={-1} className="admin-shell__content min-w-0 p-4 outline-none sm:p-6 lg:p-8">
           <Suspense fallback={<AdminRouteFallback />}>
             <Outlet />
           </Suspense>

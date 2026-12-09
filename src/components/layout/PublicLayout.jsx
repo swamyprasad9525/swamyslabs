@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import CartDrawer from '../CartDrawer';
+import PublicAnalytics from '../common/PublicAnalytics';
 import ScrollToTop from '../common/ScrollToTop';
 import PublicFooter from './PublicFooter';
 import PublicHeader from './PublicHeader';
@@ -18,8 +19,9 @@ export default function PublicLayout() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-[var(--color-background)] text-[var(--color-text-primary)] selection:bg-stone-900 selection:text-white">
       <ScrollToTop />
+      <PublicAnalytics />
       <PublicHeader />
-      <div className={location.pathname === '/' ? '' : 'pt-[72px] lg:pt-20'}><Outlet /></div>
+      <div id="main-content" tabIndex={-1} className={location.pathname === '/' ? '' : 'pt-[72px] lg:pt-20'}><Outlet /></div>
       <PublicFooter />
       <CartDrawer />
     </div>
