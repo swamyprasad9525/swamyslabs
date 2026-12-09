@@ -131,7 +131,7 @@ export default function CartDrawer() {
                                         {cartItems.map(item => (
                                             <li key={item.id} className="grid grid-cols-[88px_1fr] gap-4 py-6 first:pt-0">
                                                 <div className="aspect-square overflow-hidden bg-stone-200">
-                                                    {getBuyerMaterial(item.slug)?.images?.[0] && <img src={getBuyerMaterial(item.slug).images[0]} alt="" width="176" height="176" className="h-full w-full object-cover" />}
+                                                    {getBuyerMaterial(item.slug)?.images?.[0] && <img src={getBuyerMaterial(item.slug).images[0]} alt="" width="176" loading="lazy" height="176" className="h-full w-full object-cover" />}
                                                 </div>
                                                 <div className="min-w-0">
                                                     <div className="flex items-start justify-between gap-3">

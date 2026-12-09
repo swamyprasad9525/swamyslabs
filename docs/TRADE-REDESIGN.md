@@ -4,7 +4,7 @@
 
 The old site made the buyer infer what to request, routed its general form as a callback,
 and presented internet images and historical specs as if they described current products.
-The revised site uses a specification-first quote flow and a short, material-led catalogue.
+The revised site uses a specification-first quote flow and a full public catalogue with 17 original listings alongside four featured material pages.
 It does not claim current stock, certificates, origins, shipping commitments or export
 tax treatment that the company has not verified.
 
@@ -28,7 +28,7 @@ Run `npm run server` in a second terminal with a **separate, non-production** da
 admin password and token secret. Keep test mail disabled or restricted to a test mailbox.
 Never copy configuration from old Git history. No credentials are shipped in this patch.
 
-Review the homepage, materials, a material detail (including an old alias), the stock-photo
+Review the homepage, materials, a material detail (including an original product URL), the stock-photo
 request, buyer guide, and staff login and dashboard. Try a quote with a fake company and
 non-production contact. Confirm it shows a reference only after saving, then inspect the
 same lead in staff admin for dimensions, unit and destination. Check widths around 360 px
@@ -38,11 +38,12 @@ An email-only quote remains a lead; the existing customer conversion needs a pho
 ## Add photos
 
 Put approved real photos in `public/materials/`, using names not shared with legacy files.
-Add their URLs in `src/lib/buyerCatalog.js`. Check the public card, detail gallery, link
-preview, and sitemap before release. Neutral graphics don't represent stone colour or texture.
+Map their URLs by product slug in `stockPhotosBySlug` in `src/lib/buyerCatalog.js`. Actual photos
+replace the reference media for that listing. Check the public card, detail gallery, link preview,
+and sitemap before release. The restored reference photos are not current stock photography.
 The current sitemap intentionally has no image entries and structured data is breadcrumb-only.
 Verify actual inventory and specifications before switching historical examples to current offers.
-The deploy build omits the explicitly listed legacy images; repository history is unchanged.
+The build keeps the 17 referenced WebP catalog photos and removes unused duplicate formats and old hero/about art. Repository history is unchanged.
 
 ## Get the first buyers
 

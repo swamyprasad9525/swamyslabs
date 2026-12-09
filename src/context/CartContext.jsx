@@ -18,7 +18,7 @@ export const useCart = () => useContext(CartContext);
 
 function normalizeSelectionItem(item) {
     const stone = getBuyerMaterial(item?.slug);
-    const id = String(item?.stoneId || item?.id || stone?.id || '');
+    const id = String(stone?.id || item?.stoneId || item?.id || '');
 
     return {
         ...item,

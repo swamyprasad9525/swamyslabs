@@ -1,12 +1,23 @@
-import { normalizeStone } from './catalog.js';
+import { getAllStones, normalizeStone } from './catalog.js';
 
-// Public showcase. Historical examples are inquiry starters, not stock or tolerance claims.
-// Add only approved photographs of our own lots to `images`. Legacy catalog media is
-// intentionally not copied here; private inventory and invoice references stay intact.
-export const buyerMaterials = [
+// The original catalog photos are approved reference images, not photos of current stock.
+// Put original company photos in public/materials and map their URLs by public slug.
+const stockPhotosBySlug = {};
+function withPhotoProvenance(material) {
+  const stock = stockPhotosBySlug[material.slug];
+  return normalizeStone({
+    ...material, images: stock?.length ? stock : material.images,
+    referenceMedia: !stock?.length && material.images.length > 0,
+  });
+}
+
+const original = getAllStones();
+const originalsBySlug = new Map(original.map(stone => [stone.slug, stone]));
+const referenceImages = (...slugs) => slugs.map(slug => originalsBySlug.get(slug)?.images[0]).filter(Boolean);
+export const featuredBuyerMaterials = [
   {
-    id: '5', slug: 'tandur-yellow-limestone', name: 'Tandur Yellow Limestone',
-    materialFamily: 'Limestone', color: 'Warm buff', tone: 'ochre', images: [],
+    id: 'tandur-yellow-family', slug: 'tandur-yellow-limestone', name: 'Tandur Yellow Limestone',
+    materialFamily: 'Limestone', color: 'Warm buff', tone: 'ochre', images: referenceImages('tandur-yellow-limestone-french-opus'),
     shortDescription: 'A warm-toned Indian limestone for paving, mixed-pattern packs and project-specific edge pieces.',
     finishes: ['Hand-cut', 'Tumbled', 'Brushed'],
     applications: ['Paving', 'Landscaping', 'Coping'],
@@ -18,8 +29,8 @@ export const buyerMaterials = [
     aliases: ['tandur-yellow-limestone-french-opus', 'tandur-yellow-limestone-cobble-premium', 'tandur-yellow-limestone-cobble-heavy', 'tandur-yellow-pool-coping', 'tandur-yellow-brushed-finish'],
   },
   {
-    id: '9', slug: 'napa-limestone-slabs', name: 'Napa Limestone Slabs',
-    materialFamily: 'Limestone', color: 'Dark grey', tone: 'graphite', images: [],
+    id: 'napa-family', slug: 'napa-limestone-slabs', name: 'Napa Limestone Slabs',
+    materialFamily: 'Limestone', color: 'Dark grey', tone: 'graphite', images: referenceImages('napa-slabs-machine-cut'),
     shortDescription: 'Dark natural limestone offered for enquiry in machine-cut slab and cut-to-size formats.',
     finishes: ['Machine-cut', 'Calibrated'],
     applications: ['Slabs', 'Cut to size'],
@@ -44,8 +55,8 @@ export const buyerMaterials = [
     aliases: [],
   },
   {
-    id: '4', slug: 'kadapa-black-limestone', name: 'Kadapa Black Limestone',
-    materialFamily: 'Limestone', color: 'Charcoal', tone: 'black', images: [],
+    id: 'kadapa-family', slug: 'kadapa-black-limestone', name: 'Kadapa Black Limestone',
+    materialFamily: 'Limestone', color: 'Charcoal', tone: 'black', images: referenceImages('kadappa-black-limestone-french-opus'),
     shortDescription: 'Also recorded as Cuddapah stone. Ask about natural machine-cut pieces, brushed paving or mixed-pattern formats.',
     finishes: ['Machine-cut', 'Brushed', 'Natural'],
     applications: ['Paving', 'Tiles', 'Landscaping'],
@@ -56,10 +67,32 @@ export const buyerMaterials = [
     ],
     aliases: ['kadappa-black-limestone-french-opus', 'kadappa-stone-slab'],
   },
-].map(normalizeStone);
+].map(material => withPhotoProvenance({ ...material, featured: true }));
+
+const originalListings = original.map(stone => {
+  const family = featuredBuyerMaterials.find(material => material.aliases.includes(stone.slug));
+  const color = family?.color || (/beige|yellow/i.test(stone.name) ? 'Warm buff'
+    : /white/i.test(stone.name) ? 'White' : /black/i.test(stone.name) ? 'Charcoal' : 'Grey');
+  const finish = stone.finishes.join(', ');
+  // Preserve names, routes and usable filters, not old price or dimension claims.
+  return withPhotoProvenance({
+    id: stone.id, slug: stone.slug, name: stone.name,
+    materialFamily: family?.materialFamily || stone.materialFamily, color,
+    tone: family?.tone || (color === 'Warm buff' ? 'ochre' : 'silver'),
+    images: stone.images, restoredListing: true, familySlug: family?.slug,
+    finishes: stone.finishes.flatMap(value => value.split(/\s*\+\s*/)), applications: stone.applications,
+    shortDescription: finish ? `Ask about ${finish.toLowerCase()} options, current sizes and availability.`
+      : 'Ask for current finishes, available sizes and a project quote.',
+    historical: [],
+  });
+});
+
+export const buyerMaterials = [...featuredBuyerMaterials, ...originalListings];
 
 export function getBuyerMaterial(slug) {
-  return buyerMaterials.find(material => material.slug === slug || material.aliases.includes(slug)) || null;
+  // An exact match restores the old product route instead of redirecting to a family.
+  return buyerMaterials.find(material => material.slug === slug)
+    || featuredBuyerMaterials.find(material => material.aliases.includes(slug)) || null;
 }
 
 export function buyerQuotePath(material = '') {
