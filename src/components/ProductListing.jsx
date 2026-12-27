@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { motion, AnimatePresence, useScroll, useTransform, useSpring } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
@@ -118,7 +118,7 @@ const LuxuryStoneCard = ({ product, index, navigate, addToCart }) => {
 };
 
 // Main Component
-const ProductListing = ({ products = PREMIUM_STONES, showViewMore = true, enableSorting = false, showHeader = true }) => {
+const ProductListing = ({ products = PREMIUM_STONES, showViewMore = true, showHeader = true }) => {
     const displayData = products;
 
     const [activeCategory, setActiveCategory] = useState('All');

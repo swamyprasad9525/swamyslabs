@@ -14,7 +14,6 @@ const scoreStone = (stone, answers) => {
 
     // ── Location matching ──────────────────────────────────────────────────
     const appStr = (stone.application || []).join(' ').toLowerCase();
-    const descStr = (stone.description || '').toLowerCase();
 
     if (location === 'indoor') {
         if (appStr.includes('interior') || appStr.includes('flooring') || appStr.includes('vanity') || appStr.includes('paneling')) score += 3;
@@ -167,17 +166,14 @@ const AIStoneRecommender = () => {
     const [currentStep, setCurrentStep] = useState(0);
     const [answers, setAnswers] = useState({});
     const [recommendations, setRecommendations] = useState(null);
-    const [isAnimating, setIsAnimating] = useState(false);
 
     const handleSelect = (stepId, value) => {
         const newAnswers = { ...answers, [stepId]: value };
         setAnswers(newAnswers);
 
         if (currentStep < steps.length - 1) {
-            setIsAnimating(true);
             setTimeout(() => {
                 setCurrentStep(prev => prev + 1);
-                setIsAnimating(false);
             }, 200);
         } else {
             // Final step — compute results

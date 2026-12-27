@@ -4,42 +4,19 @@ import { X, Check } from 'lucide-react';
 const PriceEstimatorModal = ({ isOpen, onClose, product, onProceed }) => {
     const [area, setArea] = useState('');
     const [isBulk, setIsBulk] = useState(false);
-    const [totalPrice, setTotalPrice] = useState(0);
-    const [discountApplied, setDiscountApplied] = useState(false);
 
     useEffect(() => {
         if (!isOpen) {
             setArea('');
             setIsBulk(false);
-            setTotalPrice(0);
-            setDiscountApplied(false);
         }
     }, [isOpen]);
 
-    useEffect(() => {
-        calculatePrice();
-    }, [area, isBulk]);
-
-    const calculatePrice = () => {
-        const areaNum = parseFloat(area);
-        if (!product || isNaN(areaNum) || areaNum <= 0) {
-            setTotalPrice(0);
-            setDiscountApplied(false);
-            return;
-        }
-
-        let price = product.pricePerSqFt * areaNum;
-        let discount = false;
-
-        // Bulk discount logic: > 5000 Sq.Ft and toggle enabled
-        if (isBulk && areaNum > 5000) {
-            price = price * 0.95; // 5% discount
-            discount = true;
-        }
-
-        setTotalPrice(price);
-        setDiscountApplied(discount);
-    };
+    // Derive totals from the current inputs; a product change cannot leave a stale estimate.
+    const areaNum = parseFloat(area);
+    const validArea = Boolean(product) && Number.isFinite(areaNum) && areaNum > 0;
+    const discountApplied = validArea && isBulk && areaNum > 5000;
+    const totalPrice = validArea ? product.pricePerSqFt * areaNum * (discountApplied ? 0.95 : 1) : 0;
 
     if (!isOpen) return null;
 

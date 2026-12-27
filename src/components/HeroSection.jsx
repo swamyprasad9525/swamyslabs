@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { motion, useScroll, useTransform, useSpring, useMotionValue, useMotionTemplate } from 'framer-motion';
+import { motion, useTransform, useSpring, useMotionValue, useMotionTemplate } from 'framer-motion';
 import { cn } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
 
@@ -64,10 +64,6 @@ const HeroSection = () => {
 
     const layer2X = useTransform(smoothX, [-0.5, 0.5], ["-5%", "5%"]);
     const layer2Y = useTransform(smoothY, [-0.5, 0.5], ["-5%", "5%"]);
-
-    // Flashlight Effect
-    const lightX = useTransform(mouseX, [-0.5, 0.5], ["0%", "100%"]);
-    const lightY = useTransform(mouseY, [-0.5, 0.5], ["0%", "100%"]);
 
     const handleMouseMove = (e) => {
         const { left, top, width, height } = containerRef.current.getBoundingClientRect();

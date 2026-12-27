@@ -7,7 +7,7 @@ const SmartSurfacePlanner = () => {
     // State for inputs
     const [length, setLength] = useState(10);
     const [width, setWidth] = useState(10);
-    const [unit, setUnit] = useState('ft');
+    const unit = 'ft';
     const [includeWastage, setIncludeWastage] = useState(false);
     const [selectedMaterialId, setSelectedMaterialId] = useState(PREMIUM_STONES[0].id);
     const [maxVisual, setMaxVisual] = useState(280);
