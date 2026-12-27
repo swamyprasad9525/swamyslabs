@@ -1,3 +1,4 @@
+import { gstStateByCode, isOptionalGstinValid, isOptionalHsnValid, isExplicitTaxRateValid } from './gstInvoiceFields.js';
 import {
   LEAD_SOURCES,
   LEAD_STAGES,
@@ -493,6 +494,15 @@ export function validateInvoiceInput(body) {
     if (field != null && (typeof field !== 'string' || field.length > maxLength)) return { error: `${label} is invalid.` };
   }
 
+  // New web clients provide an explicitly confirmed state. Older clients retain their original contract.
+  if (body.placeOfSupplyStateCode != null) {
+    const state = gstStateByCode(body.placeOfSupplyStateCode);
+    if (!state || body.placeOfSupply !== state.name) return { error: 'Confirm a valid place of supply state.' };
+    if (!isExplicitTaxRateValid(body.taxRate)) return { error: 'Confirm the GST rate for this invoice.' };
+  }
+  for (const [party, label] of [[body.buyer, 'Buyer'], [body.consignee, 'Consignee']]) {
+    if (!isOptionalGstinValid(party.gstin, party.stateCode)) return { error: label + ' GSTIN is invalid or does not match the state.' };
+  }
   const taxRate = Number(body.taxRate ?? 18);
   if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) return { error: 'Tax rate must be between 0 and 100.' };
 
@@ -500,7 +510,7 @@ export function validateInvoiceInput(body) {
     const qty = Number(item?.qty);
     const rate = Number(item?.rate);
     if (!item || typeof item.description !== 'string' || !item.description.trim() || item.description.length > 500) return { error: 'Each line item requires a valid description.' };
-    if (item.hsnCode != null && (typeof item.hsnCode !== 'string' || item.hsnCode.length > 30)) return { error: 'Line-item HSN code is invalid.' };
+    if (!isOptionalHsnValid(item.hsnCode)) return { error: 'Line-item HSN code is invalid.' };
     if (item.unit != null && (typeof item.unit !== 'string' || item.unit.length > 30)) return { error: 'Line-item unit is invalid.' };
     if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(rate) || rate < 0) return { error: 'Line-item quantity must be greater than zero and rate cannot be negative.' };
   }

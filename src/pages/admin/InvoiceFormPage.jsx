@@ -29,9 +29,10 @@ function Input({ id, label, value, onChange, className, hint, ...props }) {
   </Field>;
 }
 
-function Select({ id, label, value, onChange, options, hint, className }) {
+function Select({ id, label, value, onChange, options, hint, className, placeholder }) {
   return <Field id={id} label={label} className={className} hint={hint}>
     <select id={id} className="staff-field gst-studio__input" value={value} onChange={e => onChange(e.target.value)} aria-describedby={hint ? id + '-hint' : undefined}>
+      {placeholder && <option value="" disabled>{placeholder}</option>}
       {options.map(o => typeof o === 'string' ? <option key={o}>{o}</option> : <option key={o.code} value={o.name}>{o.name} ({o.code})</option>)}
     </select>
   </Field>;
@@ -116,7 +117,8 @@ function DomesticInvoiceEditor() {
   }, [edited]);
 
   const fy = getFY(form.invoiceDate);
-  const taxType = seller ? deriveTaxType(form.buyer.stateCode, seller.stateCode) : '';
+  const supplyStateCode = getStateCodeByName(form.placeOfSupply);
+  const taxType = seller && supplyStateCode ? deriveTaxType(supplyStateCode, seller.stateCode) : '';
   const totals = computeTotals(form.lineItems, form.taxRate);
   const payload = gstInvoicePayload(form);
   const previewInvoice = {
@@ -275,8 +277,9 @@ function DomesticInvoiceEditor() {
             <div className="gst-studio__fields">
               <Input id="gst-buyer-name" label="Buyer name" value={form.buyer.name} onChange={v => sub('buyer', 'name', v)} maxLength={160} placeholder="Company or buyer name" required />
               <Input id="gst-invoice-date" label="Invoice date" type="date" value={form.invoiceDate} onChange={v => set('invoiceDate', v)} required />
-              <Input id="gst-buyer-gstin" label="Buyer GSTIN" value={form.buyer.gstin} onChange={v => sub('buyer', 'gstin', v.toUpperCase())} maxLength={30} placeholder="GSTIN, if applicable" />
+              <Input id="gst-buyer-gstin" label="Buyer GSTIN" value={form.buyer.gstin} onChange={v => sub('buyer', 'gstin', v.toUpperCase())} maxLength={15} placeholder="GSTIN, if applicable" />
               <Select id="gst-buyer-state" label="Buyer state" value={form.buyer.state} options={INDIAN_GST_STATES} onChange={v => setPartyState('buyer', v)} />
+              <Select id="gst-supply-place" label="Place of supply (state)" value={form.placeOfSupply} options={INDIAN_GST_STATES} onChange={v => set('placeOfSupply', v)} placeholder="Select and confirm state" hint="Confirm the applicable place of supply; it determines the GST split." />
               <Textarea id="gst-buyer-address" label="Billing address" value={form.buyer.address} onChange={v => sub('buyer', 'address', v)} maxLength={1000} className="gst-studio__span" placeholder="Street, city and postal code" />
             </div>
 
@@ -287,7 +290,7 @@ function DomesticInvoiceEditor() {
             {!form.sameAsbuyer && <div className="gst-studio__fields gst-studio__reveal">
               <Input id="gst-consignee-name" label="Consignee name" value={form.consignee.name} onChange={v => sub('consignee', 'name', v)} maxLength={160} required />
               <Select id="gst-consignee-state" label="Delivery state" value={form.consignee.state} options={INDIAN_GST_STATES} onChange={v => setPartyState('consignee', v)} />
-              <Input id="gst-consignee-gstin" label="Consignee GSTIN" value={form.consignee.gstin} onChange={v => sub('consignee', 'gstin', v.toUpperCase())} maxLength={30} placeholder="GSTIN, if applicable" />
+              <Input id="gst-consignee-gstin" label="Consignee GSTIN" value={form.consignee.gstin} onChange={v => sub('consignee', 'gstin', v.toUpperCase())} maxLength={15} placeholder="GSTIN, if applicable" />
               <Input id="gst-consignee-place" label="Delivery place" value={form.consignee.place} onChange={v => sub('consignee', 'place', v)} />
               <Textarea id="gst-consignee-address" label="Shipping address" value={form.consignee.address} onChange={v => sub('consignee', 'address', v)} maxLength={1000} className="gst-studio__span" />
             </div>}
@@ -319,7 +322,7 @@ function DomesticInvoiceEditor() {
                     <Input id={id + 'qty'} label="Quantity" value={item.qty} onChange={v => patch('qty', v)} type="number" min="0" step="any" placeholder="Qty" required />
                     <Input id={id + 'rate'} label="Unit rate (₹)" value={item.rate} onChange={v => patch('rate', v)} type="number" min="0" step="any" placeholder="Rate" required />
                     <Input id={id + 'unit'} label="Unit" value={item.unit} onChange={v => patch('unit', v)} maxLength={30} />
-                    <Input id={id + 'hsn'} label="HSN code" value={item.hsnCode} onChange={v => patch('hsnCode', v)} maxLength={30} inputMode="numeric" placeholder="Verified HSN" />
+                    <Input id={id + 'hsn'} label="HSN code" value={item.hsnCode} onChange={v => patch('hsnCode', v)} maxLength={8} inputMode="numeric" placeholder="Verified HSN" />
                   </div>
                 </fieldset>;
               })}
@@ -340,13 +343,13 @@ function DomesticInvoiceEditor() {
             <dl className="gst-studio__review">
               <div><dt>Billed to</dt><dd>{form.buyer.name}</dd><small>{form.buyer.state}</small></div>
               <div><dt>Shipped to</dt><dd>{form.sameAsbuyer ? 'Same as buyer' : form.consignee.name}</dd><small>{payload.consignee.state}</small></div>
+              <div><dt>Place of supply</dt><dd>{form.placeOfSupply}</dd><small>{taxType === 'IGST' ? 'IGST' : 'CGST + SGST'}</small></div>
               <div><dt>Invoice number</dt><dd>{form.customInvoice ? form.invoiceNumber || 'Custom number needed' : 'Automatic on save'}</dd><small>FY {fy}</small></div>
               <div><dt>Invoice total</dt><dd>{moneyText(totals.grandTotal)}</dd><small>{form.lineItems.length} item {form.lineItems.length === 1 ? 'line' : 'lines'}</small></div>
             </dl>
             <Disclosure title="Invoice options" detail="Purchase order, copy type, or custom number">
               <div className="gst-studio__fields">
                 <Input id="gst-po" label="Purchase order number" value={form.poNumber} onChange={v => set('poNumber', v)} maxLength={120} />
-                <Input id="gst-supply-place" label="Place of supply" value={form.placeOfSupply} onChange={v => set('placeOfSupply', v)} maxLength={120} />
                 <Select id="gst-document-type" label="Document type" value={form.docType} onChange={v => set('docType', v)} options={['Tax Invoice', 'Bill of Supply', 'Delivery Challan']} />
                 <Select id="gst-copy" label="Copy type" value={form.copyType} onChange={v => set('copyType', v)} options={['ORIGINAL FOR RECIPIENT', 'DUPLICATE FOR TRANSPORTER', 'TRIPLICATE FOR SUPPLIER']} />
                 <Select id="gst-transaction" label="Transaction type" value={form.transactionType} onChange={v => set('transactionType', v)} options={['Regular', 'Bill to - Ship to', 'Bill from - Dispatch from', 'Combination of 2 & 3']} />

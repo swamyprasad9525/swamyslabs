@@ -2,15 +2,11 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import {
   Archive,
   ArrowUpRight,
-  Boxes,
-  ChevronDown,
   ChevronRight,
   FileText,
-  Inbox,
   LayoutDashboard,
   Layers3,
   LogOut,
-  MoreHorizontal,
   Menu,
   Plus,
   Tags,
@@ -44,10 +40,6 @@ const NAV_GROUPS = [
   },
 ];
 
-const MORE_ITEMS = [
-  { label: 'Enquiry pipeline', path: '/admin/crm', icon: Inbox },
-  { label: 'Inventory', path: '/admin/inventory', icon: Boxes },
-];
 const routeMatches = (pathname, { path }) => pathname === path || pathname.startsWith(path + '/');
 const focusableSelector = 'a[href], summary, button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -92,9 +84,8 @@ export default function AdminLayout() {
   const menuButtonRef = useRef(null);
   const contentRef = useRef(null);
   const shellRef = useRef(null);
-  const activeMoreItem = MORE_ITEMS.find((item) => routeMatches(pathname, item));
   const currentGroup = NAV_GROUPS.find(({ items }) => items.some((item) => routeMatches(pathname, item)));
-  const currentItem = activeMoreItem || currentGroup?.items.findLast((item) => routeMatches(pathname, item));
+  const currentItem = currentGroup?.items.findLast((item) => routeMatches(pathname, item));
   const sectionLabel = pathname === '/admin/export-drafts/new' ? 'New export invoice draft' : (currentItem?.label || 'Workspace');
 
   const closeDrawer = (restoreFocus = false) => {
@@ -226,18 +217,6 @@ export default function AdminLayout() {
               </div>
             </div>
           ))}
-          <details className="group/more" key={activeMoreItem ? 'active-more-tools' : 'more-tools'} open={activeMoreItem ? true : undefined}>
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg border border-white/15 px-3 text-sm font-semibold text-stone-200 hover:bg-white/8 [&::-webkit-details-marker]:hidden">
-              <MoreHorizontal className="size-4 shrink-0" aria-hidden="true" />
-              <span className="flex-1">More tools</span>
-              <ChevronDown className="size-4 shrink-0 transition-transform group-open/more:rotate-180" aria-hidden="true" />
-            </summary>
-            <div className="mt-1.5 space-y-1">
-              {MORE_ITEMS.map((item) => (
-                <SidebarLink key={item.path} item={item} selected={currentItem === item} onNavigate={finishNavigation} />
-              ))}
-            </div>
-          </details>
         </nav>
 
         <div className="space-y-1 border-t border-white/10 p-3">
