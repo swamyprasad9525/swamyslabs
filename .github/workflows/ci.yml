@@ -20,3 +20,15 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Install isolated browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Run isolated website browser smoke tests
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/swamy-preview.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/browser-smoke.mjs
