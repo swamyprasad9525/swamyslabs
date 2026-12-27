@@ -55,7 +55,7 @@ try {
     await nav.getByRole('link', { name: 'Products', exact: true }).waitFor();
     assert.equal(await nav.getByText('More tools', { exact: true }).count(), 0);
     assert.equal(await nav.getByRole('link', { name: 'Inventory', exact: true }).count(), 0);
-    if (mobile) await page.getByRole('button', { name: 'Close admin navigation' }).filter({ visible: true }).first().click();
+    if (mobile) await page.getByRole('dialog', { name: 'Admin navigation' }).getByRole('button', { name: 'Close admin navigation' }).click();
 
     await page.getByLabel('Buyer name').fill('QA buyer');
     await page.getByRole('button', { name: 'Continue to items' }).click();
