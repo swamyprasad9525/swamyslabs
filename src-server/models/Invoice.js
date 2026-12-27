@@ -94,6 +94,7 @@ const invoiceSchema = new Schema({
   transportMode:   { type: String, default: 'By Lorry' },
   vehicleNumber:   { type: String },
   placeOfSupply:   { type: String },
+  placeOfSupplyStateCode: { type: String },
 
   seller:       { type: sellerSchema, required: true },
   dispatchFrom: { type: dispatchSchema },

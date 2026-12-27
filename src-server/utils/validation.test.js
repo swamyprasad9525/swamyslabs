@@ -19,6 +19,17 @@ describe('request validation helpers', () => {
     expect(validateInvoiceInput({ ...base, lineItems: [{ description: 'Stone', qty: 1, rate: 10 }] }).error).toBeUndefined();
   });
 
+  it('validates explicit supply state, rate and optional GST identifiers', () => {
+    const valid = { buyer: { name: 'Buyer', stateCode: '37', gstin: '37ABCDE1234F1Z5' },
+      consignee: { name: 'Receiver' }, placeOfSupply: 'KARNATAKA', placeOfSupplyStateCode: '29', taxRate: 18,
+      lineItems: [{ description: 'Stone', qty: 1, rate: 10, hsnCode: '6802' }] };
+    expect(validateInvoiceInput(valid).error).toBeUndefined();
+    expect(validateInvoiceInput({ ...valid, placeOfSupplyStateCode: '37' }).error).toMatch(/supply/i);
+    expect(validateInvoiceInput({ ...valid, taxRate: '' }).error).toMatch(/rate/i);
+    expect(validateInvoiceInput({ ...valid, buyer: { ...valid.buyer, gstin: '29ABCDE1234F1Z5' } }).error).toMatch(/GSTIN/i);
+    expect(validateInvoiceInput({ ...valid, lineItems: [{ ...valid.lineItems[0], hsnCode: 'ABC' }] }).error).toMatch(/HSN/i);
+  });
+
   it('preserves bounded stone and project context for an enquiry', () => {
     const result = validateEnquiry({
       customerName: 'Architect',

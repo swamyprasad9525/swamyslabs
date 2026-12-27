@@ -31,6 +31,7 @@ export async function createInvoice(req, res) {
       transportMode,
       vehicleNumber,
       placeOfSupply,
+      placeOfSupplyStateCode,
       dispatchFrom,
       buyer,
       consignee,
@@ -69,7 +70,7 @@ export async function createInvoice(req, res) {
       computeTotals(lineItems, taxRate);
 
     // 3. Tax type — derived from state codes
-    const taxType = deriveTaxType(buyer.stateCode, SELLER.stateCode);
+    const taxType = deriveTaxType(placeOfSupplyStateCode || buyer.stateCode, SELLER.stateCode);
 
     // 4. Amount in words
     const words = amountInWords(grandTotal);
@@ -89,6 +90,7 @@ export async function createInvoice(req, res) {
       transportMode: transportMode || (partB?.mode ? `By ${partB.mode}` : 'By Lorry'),
       vehicleNumber: vehicleNumber || partB?.vehicleNumber || '',
       placeOfSupply,
+      placeOfSupplyStateCode,
       seller,
       dispatchFrom,
       buyer,
