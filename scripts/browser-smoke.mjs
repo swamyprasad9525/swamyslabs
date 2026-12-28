@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import ExcelJS from 'exceljs';
 import { buildGstInvoiceWorkbook } from '../src-server/utils/gstInvoiceWorkbook.js';
@@ -63,6 +64,14 @@ try {
     let posted = null;
     let invoice = null;
     let unexpected = [];
+    let mockProduct = null;
+    let expired = false;
+    const productWrites = [];
+    const archive = {
+      docsDated: 10,
+      families: [{ material: 'QA limestone', mentions: 6 }, { material: 'QA granite', mentions: 2 }],
+      documentsByMonth: [{ month: '2025-12', count: 3 }, { month: '2026-01', count: 5 }, { month: '2026-03', count: 2 }],
+    };
     await context.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -71,6 +80,31 @@ try {
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const path = url.pathname;
       if (path === '/api/admin/login' && request.method() === 'POST') return route.fulfill({ json: { token: 'qa-token-only' } });
+      if (path === '/api/admin/export-drafts/archive-summary') {
+        assert.equal(request.method(), 'GET');
+        assert.equal(request.headers().authorization, 'Bearer qa-token-only');
+        if (expired) return route.fulfill({ status: 401, json: { error: 'Expired synthetic session' } });
+        return route.fulfill({ json: archive });
+      }
+      if (path === '/api/admin/products' || path === '/api/admin/products/qa-only-product') {
+        assert.equal(request.headers().authorization, 'Bearer qa-token-only');
+        const method = request.method();
+        if (method === 'GET' && path === '/api/admin/products') return route.fulfill({ json: { items: mockProduct ? [mockProduct] : [] } });
+        const data = request.postDataJSON();
+        productWrites.push({ method, data });
+        if (method === 'POST' && path === '/api/admin/products') {
+          assert.equal(data.slug, 'qa-only-product');
+          assert.equal(data.status, 'DRAFT');
+          mockProduct = { ...data, id: 'qa-only-id', revision: 1, historical: [], aliases: [] };
+        } else if (mockProduct && data.revision === mockProduct.revision && path.endsWith('/qa-only-product')) {
+          mockProduct = {
+            ...mockProduct, ...(method === 'DELETE' ? { status: 'ARCHIVED' } : data), revision: mockProduct.revision + 1,
+          };
+        } else {
+          return route.fulfill({ status: 409, json: { error: 'Unexpected synthetic product revision' } });
+        }
+        return route.fulfill({ status: method === 'POST' ? 201 : 200, json: { item: mockProduct } });
+      }
       if (path === '/api/invoices/seller-profile') return route.fulfill({ json: { seller } });
       if (path === '/api/catalog/products') return route.fulfill({ status: 503, json: { error: 'Use static catalog fallback' } });
       if (path === '/api/invoices' && request.method() === 'POST') {
@@ -213,6 +247,65 @@ try {
       console.error(exportFailures.at(-1));
     }
 
+    // All staff product writes below are intercepted; even archive/restore
+    // operates on a single in-memory record, never the existing catalogue.
+    await page.goto(origin + '/admin/products');
+    await page.getByText('No products match those filters.').waitFor();
+    await page.getByRole('button', { name: 'Add product', exact: true }).click();
+    await page.getByLabel('Product name', { exact: true }).fill('QA Only Product');
+    await page.getByLabel('Material family', { exact: true }).fill('Limestone');
+    assert.equal(await page.getByLabel('URL slug').inputValue(), 'qa-only-product');
+    await page.getByLabel('Short description').fill('Synthetic listing only');
+    await page.getByRole('button', { name: 'Create product' }).click();
+    await page.getByText('Saved as a private draft.', { exact: true }).waitFor();
+    assert.equal(mockProduct.revision, 1);
+    await page.getByLabel('Product name', { exact: true }).fill('QA Only Product Edited');
+    await page.getByLabel('Visibility').selectOption('LIVE');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByText('Saved and published.', { exact: true }).waitFor();
+    assert.equal(mockProduct.name, 'QA Only Product Edited');
+    assert.equal(mockProduct.slug, 'qa-only-product');
+    assert.equal(mockProduct.status, 'LIVE');
+    await page.getByRole('searchbox', { name: 'Search products' }).fill('QA Only Product Edited');
+    await page.getByRole('button', { name: 'Edit QA Only Product Edited' }).waitFor();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+    await page.getByText('Archived; hidden from the storefront.', { exact: true }).waitFor();
+    assert.equal(mockProduct.status, 'ARCHIVED');
+    await page.getByRole('button', { name: 'Restore as draft' }).click();
+    await page.getByText('Saved as a private draft.', { exact: true }).waitFor();
+    assert.equal(mockProduct.status, 'DRAFT');
+    assert.equal(mockProduct.revision, 4);
+    assert.deepEqual(productWrites.map(({ method, data }) => [method, data.revision ?? null]),
+      [['POST', null], ['PATCH', 1], ['DELETE', 2], ['PATCH', 3]]);
+    console.log((mobile ? 'Mobile' : 'Desktop') + ' admin product create, edit, publish, archive and restore (mocked) PASS');
+
+    // Verify the actual chart/filter/export UI using synthetic historical data.
+    await page.goto(origin + '/admin/dashboard');
+    await page.getByRole('heading', { name: 'Staff overview' }).waitFor();
+    const monthly = page.getByRole('region', { name: 'Documents by month' });
+    await waitText(monthly.locator('.monthly-report__measures'), /Dated documents · all years\s*10/);
+    await page.getByText('QA limestone', { exact: true }).waitFor();
+    await monthly.getByLabel('Calendar year').selectOption('2026');
+    await waitText(monthly.locator('.monthly-report__measures'), /Dated documents · 2026\s*7/);
+    await monthly.getByText('View monthly counts', { exact: false }).click();
+    await monthly.getByRole('row', { name: 'January 2026 5' }).waitFor();
+    await monthly.getByRole('row', { name: 'March 2026 2' }).waitFor();
+    const [csv] = await Promise.all([
+      page.waitForEvent('download'), monthly.getByRole('button', { name: 'Download monthly CSV' }).click(),
+    ]);
+    assert.equal(csv.suggestedFilename(), 'swamy-invoice-archive-2026.csv');
+    const csvText = await readFile(await csv.path(), 'utf8');
+    assert.equal(csvText, 'month,documents\r\n2026-01,5\r\n2026-03,2\r\n');
+    await csv.delete();
+    console.log((mobile ? 'Mobile' : 'Desktop') + ' dashboard totals, year filter, chart data and CSV (mocked) PASS');
+
+    expired = true;
+    await page.reload();
+    await page.getByRole('heading', { name: 'Staff sign-in' }).waitFor();
+    assert.match(page.url(), /\/admin\/login$/);
+    console.log((mobile ? 'Mobile' : 'Desktop') + ' expired admin session redirect PASS');
+
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     console.log((mobile ? 'Mobile' : 'Desktop') + ' GST sign-in, navigation, validation, total, preview, mocked save and public catalogue PASS');
@@ -223,3 +316,4 @@ try {
 } finally {
   await browser.close();
 }
+
