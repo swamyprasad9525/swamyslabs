@@ -59,3 +59,21 @@ export async function saveExportArchiveReport(report, { model = ExportArchiveRep
   if (!result) throw new Error('Archive aggregate not confirmed.');
   return result;
 }
+
+// The first import must never replace a configured or previously stored report.
+// MongoDB's unique singleton _id makes the create atomic, even if two staff
+// sessions both see the empty state or a previous database read was unavailable.
+export async function createExportArchiveReport(report, { model = ExportArchiveReport, configured = readExportArchiveReport() } = {}) {
+  const validated = validateExportArchiveUpload({ documentsByMonth: report?.documentsByMonth });
+  if (!validated) throw new Error('Invalid archive aggregate.');
+  if (configured) return null;
+  try {
+    const saved = await model.create({ _id: reportId, documentsByMonth: validated.documentsByMonth });
+    const result = normalizeMonthlyReport(typeof saved?.toObject === 'function' ? saved.toObject() : saved);
+    if (!result) throw new Error('Archive aggregate not confirmed.');
+    return result;
+  } catch (error) {
+    if (error?.code === 11000) return null;
+    throw error;
+  }
+}
