@@ -131,6 +131,7 @@ try {
     await page.goto(origin + '/admin/invoices/new');
     await page.getByRole('heading', { name: 'Staff sign-in' }).waitFor();
     assert.match(page.url(), /\/admin\/login$/);
+    await page.getByText('Sign in with your admin password to manage products, invoices and reports.', { exact: true }).waitFor();
     await page.getByLabel('Admin password').fill('qa-only-password');
     await page.getByRole('button', { name: 'Sign in to workspace' }).click();
     await page.getByText(seller.name, { exact: true }).waitFor();
@@ -299,6 +300,14 @@ try {
     assert.equal(csvText, 'month,documents\r\n2026-01,5\r\n2026-03,2\r\n');
     await csv.delete();
     console.log((mobile ? 'Mobile' : 'Desktop') + ' dashboard totals, year filter, chart data and CSV (mocked) PASS');
+
+    await page.goto(origin + '/admin/export-archive');
+    await page.getByText('Existing monthly archive data is preserved. Import is disabled to prevent overwriting it.', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Save private report' }).count(), 0);
+    await page.goto(origin + '/admin/dashboard');
+    await page.getByRole('heading', { name: 'Staff overview' }).waitFor();
+    await page.getByRole('region', { name: 'Documents by month' }).waitFor();
+    console.log((mobile ? 'Mobile' : 'Desktop') + ' existing archive import protection PASS');
 
     expired = true;
     await page.reload();
