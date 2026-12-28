@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
+import DirectoryContact from '../models/DirectoryContact.js';
+import { parseContact } from '../services/customerContact.js';
 import Invoice from '../models/Invoice.js';
 import InvoiceCustomer from '../models/InvoiceCustomer.js';
 import HistoricalInvoice from '../models/HistoricalInvoice.js';
@@ -34,9 +36,41 @@ async function invoiceCustomers() {
 }
 const fail = (res) => res.status(500).json({ error: 'Business records are temporarily unavailable.' });
 
+const conflict = (res) => res.status(409).json({ error: 'Contact changed. Refresh and check the latest details.' });
+
+router.put('/customers/contact', async (req, res) => {
+  const { name, revision } = req.body || {};
+  const fields = parseContact(req.body);
+  if (!fields || typeof name !== 'string' || !Number.isSafeInteger(revision) || revision < 0) {
+    return res.status(400).json({ error: 'Check the phone number and email address.' });
+  }
+  try {
+    if (!(await invoiceCustomers()).some(row => row.name === name)) {
+      return res.status(404).json({ error: 'Customer unavailable. Refresh the directory.' });
+    }
+    const saved = await DirectoryContact.findOneAndUpdate(
+      { _id: name, revision }, { $set: fields, $inc: { revision: 1 } },
+      { upsert: revision === 0, new: true }
+    );
+    if (!saved) return conflict(res);
+    return res.json({ ...fields, revision: saved.revision });
+  } catch (error) { return error?.code === 11000 ? conflict(res) : fail(res); }
+});
+
 router.get('/customers', async (req, res) => {
   try {
-    const customers = await invoiceCustomers();
+    const [customers, contacts, buyers] = await Promise.all([
+      invoiceCustomers(), DirectoryContact.find().lean(),
+      Invoice.find(activeInvoiceFilter, 'buyer.name buyer.phone buyer.email').sort({ createdAt: -1 }).lean(),
+    ]);
+    const directory = new Map(contacts.map(c => [c._id, { phone: c.phone, email: c.email, revision: c.revision }]));
+    for (const { buyer } of buyers) {
+      if (!buyer || directory.has(buyer.name)) continue;
+      const phone = parseContact({ phone: buyer.phone, email: '' })?.phone || '';
+      const email = parseContact({ phone: '', email: buyer.email })?.email || '';
+      if (phone || email) directory.set(buyer.name, { phone, email, revision: 0 });
+    }
+    for (const row of customers) Object.assign(row, directory.get(row.name));
     const query = String(req.query.search || '').slice(0, 160).toLowerCase();
     return res.json({ customers: customers.filter((row) => row.name.toLowerCase().includes(query)), total: customers.length });
   } catch { return fail(res); }

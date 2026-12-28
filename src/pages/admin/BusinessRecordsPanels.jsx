@@ -15,6 +15,61 @@ function Notice({ error, status }) {
   return <>{error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}{status && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{status}</p>}</>;
 }
 
+function CustomerCard({ row, onSaved }) {
+  const { authFetch } = useAdmin();
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const hasContact = row.phone || row.email;
+  async function save(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setSaving(true);
+    setError('');
+    try {
+      const data = await parseAdminJsonResponse(await authFetch(API + '/customers/contact', {
+        method: 'PUT', body: JSON.stringify({
+          name: row.name, revision: editing.revision || 0,
+          phone: form.get('phone'), email: form.get('email'),
+        }),
+      }));
+      onSaved(data);
+      setEditing(false);
+    } catch (e) { setError(e.message); }
+    finally { setSaving(false); }
+  }
+  return (
+    <li className="flex min-w-0 flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm hover:border-emerald-700">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 font-bold text-emerald-900">{row.name.slice(0, 2)}</span>
+        <div className="min-w-0"><h3 className="break-words text-sm font-bold text-stone-900">{row.name}</h3>
+          <p className="mt-1 text-xs text-stone-500">{row.sources.join(' · ')}</p>
+        </div>
+      </div>
+      {editing ? (
+        <form className="space-y-3" onSubmit={save}>
+          <label className={label}>Phone<input type="tel" name="phone" maxLength={32} defaultValue={editing.phone} className={field} /></label>
+          <label className={label}>Email<input type="email" name="email" maxLength={254} defaultValue={editing.email} className={field} /></label>
+          <Notice error={error} />
+          <div className="flex flex-wrap gap-2">
+            <button disabled={saving} className="staff-primary">{saving ? 'Saving…' : 'Save contact'}</button>
+            <button type="button" disabled={saving} className="staff-secondary" onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className="space-y-1 break-all text-sm font-semibold text-emerald-800">
+            {row.phone && <a className="block py-2 underline" href={'tel:' + row.phone.replace(/[^+0-9]/g, '')}>Call {row.phone}</a>}
+            {row.email && <a className="block py-2 underline" href={'mailto:' + row.email}>{row.email}</a>}
+            {!hasContact && <p className="text-xs text-stone-500">No contact saved</p>}
+          </div>
+          <button type="button" className="staff-secondary mt-auto" onClick={() => { setError(''); setEditing(row); }}>{hasContact ? 'Edit contact' : 'Add contact'}</button>
+        </>
+      )}
+    </li>
+  );
+}
+
 export function InvoiceCustomerDirectory() {
   const { authFetch } = useAdmin();
   const [customers, setCustomers] = useState(null);
@@ -55,13 +110,16 @@ export function InvoiceCustomerDirectory() {
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
-  const visible = (customers || []).filter((row) => row.name.toLowerCase().includes(search.toLowerCase()));
+  const [missing, setMissing] = useState(false);
+  const visible = (customers || []).filter(row =>
+    (!missing || (!row.phone && !row.email)) &&
+    [row.name, row.phone, row.email].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))
+  );
   return (
     <section className={panel} aria-labelledby="invoice-customers-heading">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="invoice-customers-heading" className="text-lg font-black text-stone-900"><UsersRound className="mr-2 inline size-5" aria-hidden="true" /> Invoice customers</h2>
-          <p className="mt-1 text-sm text-stone-600">Buyer names from historical records, imported invoices and active GST invoices. No contact details are imported.</p>
         </div>
         <span className="rounded-lg bg-stone-100 px-3 py-2 text-sm font-bold">{customers === null ? 'Loading…' : `${number.format(customers.length)} names`}</span>
       </header>
@@ -74,10 +132,16 @@ export function InvoiceCustomerDirectory() {
         </div>
       </details>
       <Notice error={error} status={status} />
-      <div className="flex items-end gap-2"><label className={label + ' flex-1'}>Search invoice customers<input className={field} type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></label><button type="button" className="staff-secondary" onClick={load}><RefreshCw size={16} aria-hidden="true" /> Refresh</button></div>
+      <div className="flex items-end gap-2"><label className={label + ' flex-1'}>Search invoice customers<input className={field} type="search" placeholder="Name, phone or email" value={search} onChange={(e) => setSearch(e.target.value)} /></label><button type="button" className="staff-secondary" onClick={load}><RefreshCw size={16} aria-hidden="true" /> Refresh</button></div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={missing} onChange={e => setMissing(e.target.checked)} />Missing contact details</label>
       {customers === null ? <p role="status">Loading invoice customers…</p> :
         !visible.length ? <p className="text-sm text-stone-500">No matching invoice customer names.</p> :
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{visible.map((row) => <li key={row.name} className="rounded-lg border border-stone-200 p-3"><p className="break-words text-sm font-bold text-stone-900">{row.name}</p><p className="mt-1 text-xs text-stone-500">{row.sources.join(' · ')}</p></li>)}</ul>}
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {visible.map(row => <CustomerCard key={row.name} row={row} onSaved={contact => {
+              setCustomers(list => list.map(item => item.name === row.name ? { ...item, ...contact } : item));
+              setStatus('Contact saved for ' + row.name);
+            }} />)}
+          </ul>}
     </section>
   );
 }
