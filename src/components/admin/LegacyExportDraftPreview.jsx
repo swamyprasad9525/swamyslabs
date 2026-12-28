@@ -3,7 +3,6 @@ import { Printer } from 'lucide-react';
 import InvoicePrint from './InvoicePrint';
 import gstStyles from './gstInvoicePrint.css?inline';
 import gstDraftPrintStyles from './gstExportDraftPrint.css?inline';
-import './legacyExportDraftPreview.css';
 import previewStyles from './legacyExportDraftPreview.css?inline';
 import printStyles from './legacyExportDraftPrint.css?inline';
 
@@ -142,6 +141,8 @@ export default function LegacyExportDraftPreview({ form }) {
 
   return (
     <section className="legacy-export-preview" aria-label="Legacy export invoice draft preview">
+      {/* Use the same resolved stylesheet as the standalone print document. */}
+      <style>{previewStyles}</style>
       <div className="legacy-export-preview__toolbar">
         <div>
           <h2 className="font-bold text-stone-900">Export invoice layout preview</h2>
@@ -161,7 +162,7 @@ export default function LegacyExportDraftPreview({ form }) {
       {printError && <p role="alert" className="legacy-export-preview__error">{printError}</p>}
       <div className="legacy-export-preview__viewport" tabIndex={0} aria-label="Scrollable draft layout">
         {gstGrid ? <div ref={paper}><InvoicePrint invoice={gridDraft} draft exportDraft /></div> : (
-        <div className="legacy-export-draft-paper" ref={paper}>
+        <div className="legacy-export-draft-paper" ref={paper} style={{ border: '2px solid #000' }}>
           <p className="legacy-draft-warning">{DRAFT_LABEL}</p>
           <h3 className="legacy-draft-sheet-title">Invoice</h3>
           <table className="legacy-draft-header" aria-label="Invoice draft heading and shipment details">
