@@ -50,7 +50,7 @@ const LeadCapturePopup = () => {
             submissionIdRef.current = createSubmissionId();
             // Stop-on-Success: Disable for 30 days
             Cookies.set('lead_captured', 'true', { expires: 30 });
-        } catch (err) {
+        } catch {
             setError('Failed to connect to server');
         } finally {
             setLoading(false);
