@@ -234,7 +234,7 @@ export async function getCrmDashboard(req, res) {
       Lead.aggregate([{ $group: { _id: '$stage', count: { $sum: 1 } } }]),
       Lead.aggregate([{ $group: { _id: '$source', count: { $sum: 1 } } }]),
       Customer.countDocuments({}),
-      Invoice.countDocuments({}),
+      Invoice.countDocuments({ archivedAt: null }),
       Lead.find({})
         .sort({ updatedAt: -1 })
         .limit(6)

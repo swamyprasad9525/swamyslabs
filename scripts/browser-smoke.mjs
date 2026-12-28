@@ -80,6 +80,11 @@ try {
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const path = url.pathname;
       if (path === '/api/admin/login' && request.method() === 'POST') return route.fulfill({ json: { token: 'qa-token-only' } });
+      if (path === '/api/admin/business-records/overview') {
+        assert.equal(request.headers().authorization, 'Bearer qa-token-only');
+        if (expired) return route.fulfill({ status: 401, json: { error: 'Expired synthetic session' } });
+        return route.fulfill({ json: { issued: invoice ? 1 : 0, billed: invoice?.grandTotal || 0, imported: 3, customers: 7, drafts: 2, months: [] } });
+      }
       if (path === '/api/admin/export-drafts/archive-summary') {
         assert.equal(request.method(), 'GET');
         assert.equal(request.headers().authorization, 'Bearer qa-token-only');

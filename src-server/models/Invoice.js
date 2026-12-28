@@ -120,6 +120,8 @@ const invoiceSchema = new Schema({
   grandTotal:    { type: Number, required: true },
   amountInWords: { type: String, required: true },
 
+  archivedAt: { type: Date, default: null },
+  archiveReason: { type: String, enum: ['TEST'] },
   notes:     { type: String },
   createdBy: { type: String }, // admin identifier (email or 'admin')
 }, {

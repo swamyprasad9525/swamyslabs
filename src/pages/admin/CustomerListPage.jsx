@@ -11,6 +11,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
+import { InvoiceCustomerDirectory } from './BusinessRecordsPanels.jsx';
 import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
 import { formatCrmDate, parseAdminJsonResponse } from '../../lib/crm';
 
@@ -78,11 +79,14 @@ export default function CustomerListPage() {
       <WorkspacePageHeading
         label="Sales · directory"
         title="Customers"
-        description="Find customer and company records created from qualified enquiries."
+        description="Invoice buyer directory and customer records from qualified enquiries."
         icon={UsersRound}
         actions={<span className="rounded-lg border border-[#e4ded2] bg-[#fffdfa] px-3 py-2 text-sm font-semibold text-stone-700">{loading ? 'Loading customers…' : `${total.toLocaleString('en-IN')} ${total === 1 ? 'customer' : 'customers'}`}</span>}
       />
 
+      <InvoiceCustomerDirectory />
+
+      <h2 className="text-lg font-black">Enquiry-based customer records</h2>
       <form onSubmit={submitSearch} className="staff-panel flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">
           <label htmlFor="customer-search" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-stone-500">
@@ -144,7 +148,7 @@ export default function CustomerListPage() {
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-stone-500">
               {search
                 ? 'Try a different name, company, email, phone, or customer number.'
-                : 'Customers appear here only after a qualified lead is explicitly converted.'}
+                : 'Enquiry-based customers appear here after a qualified lead is explicitly converted.'}
             </p>
           </div>
         ) : (

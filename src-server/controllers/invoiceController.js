@@ -1,4 +1,5 @@
 import Invoice from '../models/Invoice.js';
+import { activeInvoiceFilter } from '../services/businessRecords.js';
 import Counter from '../models/Counter.js';
 import { SELLER } from '../constants/seller.js';
 import {
@@ -129,7 +130,8 @@ export async function listInvoices(req, res) {
     if (validation.error) return res.status(400).json({ error: validation.error });
     const { page, limit, search, from, to } = validation.value;
 
-    const filter = {};
+    const archived = req.query.archived === 'true';
+    const filter = archived ? { archivedAt: { $type: 'date' } } : { ...activeInvoiceFilter };
 
     if (search) {
       filter.$or = [
@@ -150,7 +152,7 @@ export async function listInvoices(req, res) {
         .sort({ invoiceDate: -1, createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .select('invoiceNumber invoiceDate copyType buyer.name grandTotal taxType'),
+        .select('invoiceNumber invoiceDate copyType buyer.name grandTotal taxType archivedAt'),
       Invoice.countDocuments(filter),
     ]);
 
@@ -196,5 +198,25 @@ export async function exportInvoiceExcel(req, res) {
   } catch (err) {
     console.error('exportInvoiceExcel error:', err);
     res.status(500).json({ error: 'Failed to generate Excel.' });
+  }
+}
+
+// Preserve test invoice numbers and complete records. Only an exact confirmation
+// can change archival status, and the operation is reversible.
+export async function setInvoiceTestArchive(req, res) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id) || typeof req.body?.archived !== 'boolean' ||
+        typeof req.body?.invoiceNumber !== 'string' || typeof req.body?.buyerName !== 'string') {
+      return res.status(400).json({ error: 'Confirm the exact invoice number and buyer.' });
+    }
+    const filter = { _id: req.params.id, invoiceNumber: req.body.invoiceNumber, 'buyer.name': req.body.buyerName,
+      archivedAt: req.body.archived ? null : { $type: 'date' } };
+    const update = req.body.archived ? { $set: { archivedAt: new Date(), archiveReason: 'TEST' } } :
+      { $set: { archivedAt: null }, $unset: { archiveReason: '' } };
+    const result = await Invoice.updateOne(filter, update);
+    if (!result.matchedCount) return res.status(409).json({ error: 'Invoice details or archive status changed. Refresh and try again.' });
+    return res.json({ success: true });
+  } catch {
+    return res.status(500).json({ error: 'Could not update test invoice archive status.' });
   }
 }

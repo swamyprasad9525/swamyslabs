@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
+import businessRecordsRouter from './src-server/routes/businessRecords.js';
 import invoicesRouter from './src-server/routes/invoices.js';
 import adminRouter from './src-server/routes/admin.js';
 import crmRouter from './src-server/routes/crm.js';
@@ -86,6 +87,7 @@ app.use('/api/admin/login', (req, res, next) => {
 app.use('/api/catalog/products', publicCatalogRouter);
 app.use('/api/admin/products', adminCatalogRouter);
 app.use('/api/admin/export-drafts', exportDraftRouter);
+app.use('/api/admin/business-records', businessRecordsRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/admin', crmRouter);
 app.use('/api/admin', inventoryRouter);
