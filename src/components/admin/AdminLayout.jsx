@@ -262,10 +262,14 @@ export default function AdminLayout() {
             </nav>
           </div>
 
-          <span className="flex shrink-0 items-center gap-2 rounded-md border border-[#e3ded4] bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700">
-            <span className="size-1.5 rounded-full bg-[#4c6b54]" aria-hidden="true" />
-            <span className="hidden min-[380px]:inline">Staff workspace</span><span className="min-[380px]:hidden">Staff</span>
-          </span>
+          <div className="flex shrink-0 gap-2">
+            <Link to="/admin/customers" aria-label="Customer directory" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-800 hover:bg-stone-100">
+              <Users className="size-4" aria-hidden="true" /><span className="hidden lg:inline">Directory</span>
+            </Link>
+            <Link to="/admin/invoices/new" aria-label="Start GST invoice" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-emerald-900 px-3 text-sm font-semibold text-white hover:bg-emerald-800">
+              <Plus className="size-4" aria-hidden="true" /><span className="hidden sm:inline">New invoice</span>
+            </Link>
+          </div>
         </header>
 
         <main ref={contentRef} id="admin-main-content" tabIndex={-1} className="admin-shell__content min-w-0 p-4 outline-none sm:p-6 lg:p-8">

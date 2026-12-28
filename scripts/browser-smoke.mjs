@@ -114,6 +114,10 @@ try {
         return route.fulfill({ status: method === 'POST' ? 201 : 200, json: { item: mockProduct } });
       }
       if (path === '/api/admin/customers') return route.fulfill({ json: { customers: [], total: 0, pages: 0 } });
+      if (path === '/api/admin/business-records/customers/contact') {
+        const { phone, email } = request.postDataJSON();
+        return route.fulfill({ json: { phone, email, revision: 1 } });
+      }
       if (path === '/api/admin/business-records/customers') return route.fulfill({ json: { customers: invoiceCustomerNames.map(name => ({ name, sources: ['Historical archive'] })), total: invoiceCustomerNames.length } });
       if (path === '/api/admin/business-records/customers/import') {
         assert.equal(request.headers().authorization, 'Bearer qa-token-only');
@@ -324,6 +328,13 @@ try {
     await page.getByLabel('Customer-names JSON').setInputFiles({ name: 'qa-customers.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ names: ['QA Archive Buyer'] })) });
     await page.getByRole('button', { name: 'Import names' }).click();
     await page.getByText('1 customer names added; 0 already present. Existing records were kept.', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Add contact' }).click();
+    await page.getByLabel('Phone', { exact: true }).fill('+44 20 7946 0000');
+    await page.getByLabel('Email', { exact: true }).fill('buyer@example.org');
+    await page.getByRole('button', { name: 'Save contact' }).click();
+    await page.locator('a[href="tel:+442079460000"]').waitFor();
+    await page.getByLabel('Search invoice customers').fill('buyer@example');
+    await page.locator('a[href="mailto:buyer@example.org"]').waitFor();
     await page.goto(origin + '/admin/invoices');
     await page.getByText('Upload existing invoice', { exact: true }).click();
     await page.getByLabel('Original GST invoice workbook (.xlsx)').setInputFiles({ name: 'qa-invoice.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from('mock XLSX preview fixture') });
