@@ -32,7 +32,8 @@
   max-width: 173mm;
   margin: 0 auto;
   padding: 0;
-  border: 2px solid #000;
+  /* Keep the invoice frame independent of global staff and print styles. */
+  border: 2px solid #000 !important;
   color: #000;
   background: #fff;
   font-family: Arial, Helvetica, sans-serif;
