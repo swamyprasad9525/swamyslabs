@@ -29,19 +29,34 @@ async function assertSheet(sheet, mobile) {
   await assertBorders(sheet);
 }
 async function assertBorders(sheet) {
-  const borders = await sheet.evaluate(el => {
-    const style = getComputedStyle(el);
-    return ['Top', 'Right', 'Bottom', 'Left'].map(side => [
-      style['border' + side + 'Style'], style['border' + side + 'Width'], style['border' + side + 'Color'],
-    ]);
+  await sheet.waitFor({ state: 'visible' });
+  const borders = await sheet.evaluate(async el => {
+    // Layout selection can remount the paper; measure after it has painted.
+    const read = () => {
+      const style = getComputedStyle(el);
+      return ['Top', 'Right', 'Bottom', 'Left'].map(side => [
+        side, style['border' + side + 'Style'], style['border' + side + 'Width'], style['border' + side + 'Color'],
+      ]);
+    };
+    let edges = read();
+    for (let i = 0; i < 30 && edges.some(([, style, width, color]) =>
+      style !== 'solid' || !(parseFloat(width) > 0) || color !== 'rgb(0, 0, 0)'); i++) {
+      await new Promise(requestAnimationFrame);
+      edges = read();
+    }
+    return edges;
   });
-  for (const [style, width, color] of borders) {
-    assert.equal(style, 'solid');
-    assert.ok(parseFloat(width) >= 1);
-    assert.equal(color, 'rgb(0, 0, 0)');
+  for (const [side, style, width, color] of borders) {
+    const details = await sheet.getAttribute('class') + ': ' + JSON.stringify(borders);
+    assert.equal(style, 'solid', side + ' border style: ' + details);
+    // At fractional device scales, Chromium can report subpixel widths;
+    // require a visible nonzero solid black edge, not a particular CSS width.
+    assert.ok(parseFloat(width) > 0, side + ' border width: ' + details);
+    assert.equal(color, 'rgb(0, 0, 0)', side + ' border color: ' + details);
   }
 }
 
+const exportFailures = [];
 try {
   for (const mobile of [false, true]) {
     const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, reducedMotion: 'reduce' });
@@ -171,15 +186,6 @@ try {
       console.log((mobile ? 'Mobile' : 'Desktop') + ' ' + label + ' GST print/PDF and XLSX PASS');
     }
 
-    await page.goto(origin + '/admin/export-drafts/new');
-    await page.getByRole('button', { name: 'Preview invoice layout' }).click();
-    const exportPreview = page.getByRole('region', { name: 'Legacy export invoice draft preview' });
-    await waitText(exportPreview, /DRAFT \/ NOT FOR ISSUE/);
-    await assertBorders(exportPreview.locator('.gst-sheet--export'));
-    await exportPreview.getByLabel('Print layout').selectOption('commercial');
-    await assertBorders(exportPreview.locator('.legacy-export-draft-paper'));
-    console.log((mobile ? 'Mobile' : 'Desktop') + ' export draft grid and commercial preview borders PASS');
-
     // Catalog browsing uses the existing static fallback and local reference
     // photo; no third-party image or live catalog API is requested.
     await page.goto(origin + '/stones');
@@ -193,11 +199,26 @@ try {
     await page.getByRole('button', { name: 'Review project selection' }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Public detail viewport overflow');
 
+    try {
+      await page.goto(origin + '/admin/export-drafts/new');
+      await page.getByRole('button', { name: 'Preview invoice layout' }).click();
+      const exportPreview = page.getByRole('region', { name: 'Legacy export invoice draft preview' });
+      await waitText(exportPreview, /DRAFT \/ NOT FOR ISSUE/);
+      await assertBorders(exportPreview.locator('.gst-sheet--export'));
+      await exportPreview.getByLabel('Print layout').selectOption('commercial');
+      await assertBorders(exportPreview.locator('.legacy-export-draft-paper'));
+      console.log((mobile ? 'Mobile' : 'Desktop') + ' export draft grid and commercial preview borders PASS');
+    } catch (error) {
+      exportFailures.push((mobile ? 'Mobile: ' : 'Desktop: ') + error.message);
+      console.error(exportFailures.at(-1));
+    }
+
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     console.log((mobile ? 'Mobile' : 'Desktop') + ' GST sign-in, navigation, validation, total, preview, mocked save and public catalogue PASS');
     await context.close();
   }
+  assert.deepEqual(exportFailures, [], 'Export draft border checks failed');
   console.log('Isolated browser smoke tests passed; no production API was called.');
 } finally {
   await browser.close();
