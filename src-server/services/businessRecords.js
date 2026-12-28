@@ -11,7 +11,7 @@ export function customerKey(value) {
 }
 function safeText(value, max) {
   return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max &&
-    !/[\u0000-\u001f\u007f]/.test(value) ? value.trim() : null;
+    !Array.from(value).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127) ? value.trim() : null;
 }
 export function validateCustomerNames(body) {
   if (!body || Object.keys(body).some((key) => key !== 'names') || !Array.isArray(body.names) ||
@@ -45,7 +45,7 @@ export function isoDate(value) {
   if (typeof value !== 'string') return null;
   const text = value.trim();
   let result = text;
-  const dmy = /^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/.exec(text);
+  const dmy = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(text);
   if (dmy) result = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(result)) return null;
   const date = new Date(`${result}T00:00:00Z`);
