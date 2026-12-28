@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAdmin } from '../../context/AdminContext';
+import { HistoricalInvoiceRegister } from './BusinessRecordsPanels.jsx';
 import WorkspacePageHeading from '../../components/admin/WorkspacePageHeading';
 import { 
   FileText, Plus, Search, Calendar, RefreshCw, Eye, Download, 
@@ -30,12 +31,16 @@ export default function InvoiceListPage() {
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState('');
   const [dlLoading, setDlLoading] = useState(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState(null);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveStatus, setArchiveStatus] = useState('');
 
   const fetchInvoices = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams({ page, limit: 15 });
+      const params = new URLSearchParams({ page, limit: 15, archived: String(showArchived) });
       for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value);
 
       const res = await authFetch(`/api/invoices?${params}`);
@@ -50,7 +55,7 @@ export default function InvoiceListPage() {
     } finally {
       setLoading(false);
     }
-  }, [authFetch, logout, page, filters]);
+  }, [authFetch, logout, page, filters, showArchived]);
 
   useEffect(() => { fetchInvoices(); }, [fetchInvoices]);
 
@@ -87,6 +92,24 @@ export default function InvoiceListPage() {
     }
   };
 
+  const changeArchive = async () => {
+    if (!archiveTarget) return;
+    setArchiveBusy(true); setError(''); setArchiveStatus('');
+    try {
+      const res = await authFetch(`/api/invoices/${archiveTarget._id}/test-archive`, {
+        method: 'PATCH',
+        body: JSON.stringify({ invoiceNumber: archiveTarget.invoiceNumber, buyerName: archiveTarget.buyer?.name, archived: !showArchived }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || 'Could not update invoice.');
+      setArchiveTarget(null);
+      setArchiveStatus(showArchived ? 'Test invoice restored.' : 'Test invoice archived. Original record and number retained.');
+      if (page !== 1) setPage(1);
+      else await fetchInvoices();
+    } catch (error) { setError(error.message); }
+    finally { setArchiveBusy(false); }
+  };
+
   // Compute stats on currently loaded page/total
   const totalRevenueOnPage = invoices.reduce((sum, inv) => sum + (Number(inv.grandTotal) || 0), 0);
   const igstCount = invoices.filter(i => i.taxType === 'IGST').length;
@@ -105,6 +128,12 @@ export default function InvoiceListPage() {
             <Plus className="size-4" aria-hidden="true" /> Create New Invoice
           </Link>}
         />
+
+        <HistoricalInvoiceRegister />
+
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-black">{showArchived ? "Archived test invoices" : "Issued GST invoices"}</h2><button type="button" className="staff-secondary" onClick={() => { setPage(1); setShowArchived((value) => !value); setArchiveTarget(null); setArchiveStatus(''); }}>{showArchived ? "Show active invoices" : "View archived test invoices"}</button></div>
+        {archiveStatus && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{archiveStatus}</p>}
+        {archiveTarget && <section className="staff-panel space-y-3 border border-amber-300 p-4" aria-label="Confirm test invoice archive"><p className="font-bold">{showArchived ? "Restore" : "Archive test invoice"} {archiveTarget.invoiceNumber} — {archiveTarget.buyer?.name}</p><p className="text-sm text-stone-600">{showArchived ? "This will return the invoice to active totals." : "Only archive a confirmed test invoice. This excludes it from active totals without deleting the original or reusing its number."}</p><div className="flex flex-wrap gap-2"><button className="staff-primary" disabled={archiveBusy} onClick={changeArchive}>{showArchived ? "Confirm restore" : "Confirm archive test"}</button><button className="staff-secondary" disabled={archiveBusy} onClick={() => setArchiveTarget(null)}>Cancel</button></div></section>}
 
         {/* ── KPI METRICS CARDS ─────────────────────────────────────────────── */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
@@ -378,6 +407,7 @@ export default function InvoiceListPage() {
                                 )}
                                 <span>Excel</span>
                               </button>
+                              <button type="button" onClick={() => setArchiveTarget(inv)} disabled={archiveBusy} className="staff-secondary text-xs">{showArchived ? "Restore" : "Archive test"}</button>
                             </div>
                           </td>
                         </tr>

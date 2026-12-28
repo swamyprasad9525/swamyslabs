@@ -7,6 +7,7 @@ import {
   listInvoices,
   getInvoice,
   exportInvoiceExcel,
+  setInvoiceTestArchive,
 } from '../controllers/invoiceController.js';
 
 const router = Router();
@@ -22,6 +23,7 @@ router.use(requireDatabase);
 router.get('/',          listInvoices);
 router.post('/',         createInvoice);
 router.get('/:id/excel', exportInvoiceExcel);
+router.patch('/:id/test-archive', setInvoiceTestArchive);
 router.get('/:id',       getInvoice);
 
 export default router;

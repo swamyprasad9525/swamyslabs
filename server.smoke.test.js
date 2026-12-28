@@ -75,6 +75,23 @@ describe('backend smoke checks', () => {
     expect(leads.headers.get('cache-control')).toBe('no-store');
   });
 
+  it('protects the invoice customer directory, historical imports, live overview and test archive', async () => {
+    const paths = [
+      ['/api/admin/business-records/customers', 'GET'],
+      ['/api/admin/business-records/customers/import', 'POST'],
+      ['/api/admin/business-records/historical-invoices', 'GET'],
+      ['/api/admin/business-records/historical-invoices', 'POST'],
+      ['/api/admin/business-records/invoice-preview', 'POST'],
+      ['/api/admin/business-records/overview', 'GET'],
+      ['/api/invoices/507f1f77bcf86cd799439011/test-archive', 'PATCH'],
+    ];
+    for (const [path, method] of paths) {
+      const response = await fetch(baseUrl + path, { method });
+      expect(response.status).toBe(401);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+    }
+  });
+
   it('requires authentication before inventory reads and writes', async () => {
     const summary = await fetch(`${baseUrl}/api/admin/inventory/summary`);
     const create = await fetch(`${baseUrl}/api/admin/inventory/batches`, {

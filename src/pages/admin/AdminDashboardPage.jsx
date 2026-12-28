@@ -16,6 +16,7 @@ import {
 import { useAdmin } from '../../context/AdminContext';
 import { archiveMonthCsv, archiveMonthIndex, formatArchiveMonth, getArchiveAxis, getArchivePeriod, readArchiveDashboard } from './archiveDashboardData';
 import './invoiceDashboard.css';
+import { LiveBusinessOverview } from './BusinessRecordsPanels.jsx';
 
 const ARCHIVE_API = '/api/admin/export-drafts/archive-summary';
 const REPORTS_PATH = '/admin/export-archive';
@@ -222,6 +223,8 @@ export default function AdminDashboardPage() {
         <h1 className="staff-display">Staff overview</h1>
         <p className="staff-description">Review the invoice archive and start domestic GST invoices or export drafts.</p>
       </header>
+
+      <LiveBusinessOverview />
 
       <section aria-labelledby="historic-archive">
         <header className="overview-section-heading overview-section-heading--row">

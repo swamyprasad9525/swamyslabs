@@ -66,6 +66,9 @@ try {
     let unexpected = [];
     let mockProduct = null;
     let expired = false;
+    let testArchived = false;
+    const invoiceCustomerNames = [];
+    const historicalRecords = [];
     const productWrites = [];
     const archive = {
       docsDated: 10,
@@ -80,6 +83,11 @@ try {
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const path = url.pathname;
       if (path === '/api/admin/login' && request.method() === 'POST') return route.fulfill({ json: { token: 'qa-token-only' } });
+      if (path === '/api/admin/business-records/overview') {
+        assert.equal(request.headers().authorization, 'Bearer qa-token-only');
+        if (expired) return route.fulfill({ status: 401, json: { error: 'Expired synthetic session' } });
+        return route.fulfill({ json: { issued: invoice && !testArchived ? 1 : 0, billed: !testArchived ? invoice?.grandTotal || 0 : 0, imported: historicalRecords.length, customers: invoiceCustomerNames.length, drafts: 2, months: [] } });
+      }
       if (path === '/api/admin/export-drafts/archive-summary') {
         assert.equal(request.method(), 'GET');
         assert.equal(request.headers().authorization, 'Bearer qa-token-only');
@@ -104,6 +112,34 @@ try {
           return route.fulfill({ status: 409, json: { error: 'Unexpected synthetic product revision' } });
         }
         return route.fulfill({ status: method === 'POST' ? 201 : 200, json: { item: mockProduct } });
+      }
+      if (path === '/api/admin/customers') return route.fulfill({ json: { customers: [], total: 0, pages: 0 } });
+      if (path === '/api/admin/business-records/customers') return route.fulfill({ json: { customers: invoiceCustomerNames.map(name => ({ name, sources: ['Historical archive'] })), total: invoiceCustomerNames.length } });
+      if (path === '/api/admin/business-records/customers/import') {
+        assert.equal(request.headers().authorization, 'Bearer qa-token-only');
+        assert.deepEqual(request.postDataJSON(), { names: ['QA Archive Buyer'] });
+        invoiceCustomerNames.push('QA Archive Buyer');
+        return route.fulfill({ status: 201, json: { added: 1, alreadyPresent: 0 } });
+      }
+      if (path === '/api/admin/business-records/invoice-preview') {
+        assert.match(request.headers()['content-type'], /^multipart\/form-data; boundary=/i);
+        return route.fulfill({ json: { preview: { invoiceNumber: 'OLD-QA/2024', invoiceDate: '2024-05-01', buyerName: 'QA Historical Buyer', grandTotal: 112, sourceFormat: 'XLSX' } } });
+      }
+      if (path === '/api/admin/business-records/historical-invoices') {
+        if (request.method() === 'GET') return route.fulfill({ json: { records: historicalRecords, total: historicalRecords.length, page: 1, pages: 1 } });
+        const body = request.postDataJSON();
+        assert.deepEqual(body, { invoiceNumber: 'OLD-QA/2024', invoiceDate: '2024-05-01', buyerName: 'QA Historical Buyer', grandTotal: 112, sourceFormat: 'XLSX', confirmed: true });
+        historicalRecords.push({ ...body, _id: 'qa-existing' });
+        return route.fulfill({ status: 201, json: { success: true } });
+      }
+      if (path === '/api/invoices' && request.method() === 'GET') {
+        const invoices = invoice && (url.searchParams.get('archived') === 'true') === testArchived ? [invoice] : [];
+        return route.fulfill({ json: { invoices, total: invoices.length, pages: 1 } });
+      }
+      if (path === '/api/invoices/qa-invoice/test-archive') {
+        assert.deepEqual(request.postDataJSON(), { invoiceNumber: invoice.invoiceNumber, buyerName: invoice.buyer.name, archived: true });
+        testArchived = true;
+        return route.fulfill({ json: { success: true } });
       }
       if (path === '/api/invoices/seller-profile') return route.fulfill({ json: { seller } });
       if (path === '/api/catalog/products') return route.fulfill({ status: 503, json: { error: 'Use static catalog fallback' } });
@@ -281,10 +317,36 @@ try {
       [['POST', null], ['PATCH', 1], ['DELETE', 2], ['PATCH', 3]]);
     console.log((mobile ? 'Mobile' : 'Desktop') + ' admin product create, edit, publish, archive and restore (mocked) PASS');
 
+    // Private imports and archive controls on the actual mobile/desktop UI.
+    await page.goto(origin + '/admin/customers');
+    await page.getByRole('heading', { name: 'Invoice customers' }).waitFor();
+    await page.getByText('Import historical customer names', { exact: true }).click();
+    await page.getByLabel('Customer-names JSON').setInputFiles({ name: 'qa-customers.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ names: ['QA Archive Buyer'] })) });
+    await page.getByRole('button', { name: 'Import names' }).click();
+    await page.getByText('1 customer names added; 0 already present. Existing records were kept.', { exact: true }).waitFor();
+    await page.goto(origin + '/admin/invoices');
+    await page.getByText('Upload existing invoice', { exact: true }).click();
+    await page.getByLabel('Original GST invoice workbook (.xlsx)').setInputFiles({ name: 'qa-invoice.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from('mock XLSX preview fixture') });
+    await page.getByLabel('Original invoice number').waitFor();
+    await page.getByText('Workbook read. Verify every field against the original invoice before saving.', { exact: true }).waitFor();
+    await page.getByLabel('I verified these details against a previously issued domestic GST invoice.').check();
+    await page.getByRole('button', { name: 'Save existing invoice' }).click();
+    await page.getByText('OLD-QA/2024', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Archive test', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm archive test', exact: true }).click();
+    await page.getByText('Test invoice archived. Original record and number retained.', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'View archived test invoices' }).click();
+    await page.getByRole('button', { name: 'Restore', exact: true }).waitFor();
+    assert.equal(testArchived, true);
+    console.log((mobile ? 'Mobile' : 'Desktop') + ' customer import, existing invoice preview/save, reversible test archive UI (mocked) PASS');
+
     // Verify the actual chart/filter/export UI using synthetic historical data.
     await page.goto(origin + '/admin/dashboard');
     await page.getByRole('heading', { name: 'Staff overview' }).waitFor();
     const monthly = page.getByRole('region', { name: 'Documents by month' });
+    await waitText(page.getByRole('link', { name: /Imported GST references/ }), /Imported GST references\s*1/);
+    await waitText(page.getByRole('link', { name: /Invoice customer names/ }), /Invoice customer names\s*1/);
+    await waitText(page.getByRole('link', { name: /Issued domestic GST invoices/ }), /Issued domestic GST invoices\s*0/);
     await waitText(monthly.locator('.monthly-report__measures'), /Dated documents · all years\s*10/);
     await page.getByText('QA limestone', { exact: true }).waitFor();
     await monthly.getByLabel('Calendar year').selectOption('2026');
