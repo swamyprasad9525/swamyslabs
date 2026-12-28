@@ -37,7 +37,16 @@ export function gstTaxSummary({ taxType, taxRate, taxAmount }) {
   const rate = Number(taxRate);
   const amount = Number(taxAmount);
   if (taxRate == null || taxAmount == null || !Number.isFinite(rate) || !Number.isFinite(amount)) return [null, null, null, null, null, null];
-  if (taxType === 'CGST_SGST') return [`${rate / 2}%`, amount / 2, `${rate / 2}%`, amount / 2, null, null];
+  if (taxType === 'CGST_SGST') {
+    // Split the recorded tax in whole paise so the printed components add up
+    // to the recorded total. Allocate an odd paise to CGST consistently.
+    // Neither the persisted tax total nor the grand total is changed.
+    const paise = Math.round(amount * 100);
+    if (!Number.isSafeInteger(paise)) return Array(6).fill(null);
+    const sgstPaise = Math.floor(paise / 2);
+    const cgstPaise = paise - sgstPaise;
+    return [`${rate / 2}%`, sgstPaise / 100, `${rate / 2}%`, cgstPaise / 100, null, null];
+  }
   if (taxType === 'IGST') return [null, null, null, null, `${rate}%`, amount];
   return [null, null, null, null, null, null];
 }
