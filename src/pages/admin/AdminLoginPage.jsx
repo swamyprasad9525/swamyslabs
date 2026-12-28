@@ -50,8 +50,8 @@ export default function AdminLoginPage() {
         </div>
         <div className="hidden max-w-xl lg:block">
           <p className="text-[11px] font-semibold uppercase tracking-[.21em] text-[#e1c69a]">Staff workspace</p>
-          <p className="staff-display mt-4 max-w-[14ch] text-5xl leading-none xl:text-6xl">Sales and operations.</p>
-          <p className="mt-5 max-w-sm text-sm leading-relaxed text-[#e8e7df]">Manage enquiries, buyer records, stock and domestic GST invoicing.</p>
+          <p className="staff-display mt-4 max-w-[14ch] text-5xl leading-none xl:text-6xl">Products and invoicing.</p>
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-[#e8e7df]">Manage product listings, domestic GST invoices, export drafts and private invoice archive reports.</p>
         </div>
         <Link to="/" className="inline-flex w-fit items-center gap-2 rounded text-sm font-medium text-[#f3e6cb] no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-amber-200">
           <ArrowLeft className="size-4" aria-hidden="true" /> Back to the website
@@ -64,7 +64,7 @@ export default function AdminLoginPage() {
             <LockKeyhole className="size-5" aria-hidden="true" />
           </span>
           <h1 id="staff-sign-in-heading" className="staff-display mt-4 text-3xl">Staff sign-in</h1>
-          <p className="mt-2 text-sm leading-relaxed text-stone-600">Use your admin password to continue to the operations workspace.</p>
+          <p className="mt-2 text-sm leading-relaxed text-stone-600">Sign in with your admin password to manage products, invoices and reports.</p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
             <div>

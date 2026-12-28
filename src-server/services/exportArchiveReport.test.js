@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  readExportArchiveReport, readSavedExportArchiveReport, saveExportArchiveReport, validateExportArchiveUpload,
+  createExportArchiveReport, readExportArchiveReport, readSavedExportArchiveReport, saveExportArchiveReport, validateExportArchiveUpload,
 } from './exportArchiveReport.js';
 
 describe('private archive report', () => {
@@ -64,5 +64,32 @@ describe('strict upload and singleton persistence', () => {
       { upsert: true, returnDocument: 'after', runValidators: true },
     );
     await expect(readSavedExportArchiveReport({ model })).resolves.toMatchObject({ docsDated: 12 });
+  });
+});
+
+describe('non-overwriting initial report import', () => {
+  const aggregate = { documentsByMonth: [{ month: '2042-02', count: 2 }] };
+  it('inserts only the validated singleton aggregate when empty', async () => {
+    const model = { create: vi.fn(async (record) => ({ toObject: () => record })), findOneAndUpdate: vi.fn() };
+    await expect(createExportArchiveReport(aggregate, { model, configured: null })).resolves.toEqual({ ...aggregate, docsDated: 2 });
+    expect(model.create).toHaveBeenCalledWith({ _id: 'export-archive-monthly-report', ...aggregate });
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+  it('leaves a configured report untouched and never issues a write', async () => {
+    const model = { create: vi.fn(), findOneAndUpdate: vi.fn() };
+    await expect(createExportArchiveReport(aggregate, { model, configured: aggregate })).resolves.toBeNull();
+    expect(model.create).not.toHaveBeenCalled();
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+  it('leaves any existing singleton untouched on duplicate-key conflict', async () => {
+    const model = { create: vi.fn().mockRejectedValue(Object.assign(new Error('duplicate'), { code: 11000 })), findOneAndUpdate: vi.fn() };
+    await expect(createExportArchiveReport(aggregate, { model, configured: null })).resolves.toBeNull();
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+  it('rejects invalid data and propagates database failures rather than pretending to save', async () => {
+    const model = { create: vi.fn().mockRejectedValue(new Error('storage unavailable')) };
+    await expect(createExportArchiveReport({ documentsByMonth: [] }, { model, configured: null })).rejects.toThrow('Invalid archive aggregate.');
+    expect(model.create).not.toHaveBeenCalled();
+    await expect(createExportArchiveReport(aggregate, { model, configured: null })).rejects.toThrow('storage unavailable');
   });
 });

@@ -17,12 +17,11 @@ function PrivateReportSetup({ available, loaded }) {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const dates = ready?.documentsByMonth;
-  const [replaceConfirmed, setReplaceConfirmed] = useState(false);
 
   async function inspect(event) {
     const file = event.target.files?.[0];
     const selected = ++choice.current;
-    setError(''); setSaved(false); setReady(null); setReplaceConfirmed(false);
+    setError(''); setSaved(false); setReady(null);
     if (!file) return;
     try {
       if (!file.name.toLowerCase().endsWith('.json') || file.size > maxArchiveFileSize) {
@@ -37,16 +36,20 @@ function PrivateReportSetup({ available, loaded }) {
 
   async function saveReport(event) {
     event.preventDefault();
-    if (!ready || inFlight.current || (available && !replaceConfirmed)) return;
+    if (!ready || inFlight.current || available) return;
     inFlight.current = true; setWorking(true); setError('');
     const form = event.currentTarget;
     try {
       const response = await authFetch(ARCHIVE_API, { method: 'PUT', body: JSON.stringify(ready) });
       if (response.status === 401) return;
+      if (response.status === 409) {
+        loaded();
+        throw new Error('A report already exists. Nothing was replaced.');
+      }
       if (!response.ok) throw new Error(response.status === 400
         ? 'This summary did not pass the archive checks.'
         : 'Could not save the report. The dashboard was not changed.');
-      setReady(null); setSaved(true); setReplaceConfirmed(false);
+      setReady(null); setSaved(true);
       form.reset();
       loaded();
     } catch (err) {
@@ -56,13 +59,20 @@ function PrivateReportSetup({ available, loaded }) {
     }
   }
 
+  if (available) return (
+    <section className="staff-panel border px-5 py-4 sm:px-6" aria-label="Private archive report">
+      <p className="font-bold text-stone-900">Private monthly report is available</p>
+      <p className="mt-2 text-sm text-stone-700" role="status">{saved ? 'Monthly report saved. It is now visible to signed-in staff.' : 'Existing monthly archive data is preserved. Import is disabled to prevent overwriting it.'}</p>
+    </section>
+  );
+
   return (
-    <details className="staff-panel border px-5 py-4 sm:px-6" open={!available || saved || undefined}>
+    <details className="staff-panel border px-5 py-4 sm:px-6" open>
       <summary className="cursor-pointer text-sm font-bold text-stone-900">
-        {available ? 'Manage private archive report' : 'Set up private archive report'}
+        Set up private archive report
       </summary>
       <div className="max-w-2xl pt-3 text-sm text-stone-700">
-        <p>{available ? 'The dashboard already has monthly data. Only replace it when you have a newer checked summary.' : 'Load the prepared aggregate summary to turn on the monthly chart. No Vercel sign-in is needed.'}</p>
+        <p>Load the prepared aggregate summary to turn on the monthly chart. Existing data will not be overwritten.</p>
         <p className="mt-2">Use the small summary JSON only. Do not upload the original ZIP, invoices, customer records, or pricing.</p>
         <form onSubmit={saveReport} className="mt-4 space-y-3">
           <label className="block max-w-full text-sm font-semibold">
@@ -74,10 +84,9 @@ function PrivateReportSetup({ available, loaded }) {
               Ready to save: {formatArchiveMonth(dates[0].month)} to {formatArchiveMonth(dates.at(-1).month)}. {dates.length} months with recorded activity.
             </div>
           )}
-          {available && dates && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={replaceConfirmed} onChange={e => setReplaceConfirmed(e.target.checked)} /> Replace the monthly archive report.</label>}
           {error && <p role="alert" className="text-sm font-semibold text-red-800">{error}</p>}
           {saved && <p role="status" className="flex items-center gap-2 text-sm font-semibold text-emerald-900"><CheckCircle2 size={16} /> Monthly report saved. It is now visible to signed-in staff.</p>}
-          <button type="submit" className="staff-primary" disabled={!ready || working || (available && !replaceConfirmed)}><Upload size={16} aria-hidden="true" /> {working ? 'Saving report…' : 'Save private report'}</button>
+          <button type="submit" className="staff-primary" disabled={!ready || working}><Upload size={16} aria-hidden="true" /> {working ? 'Saving report…' : 'Save private report'}</button>
         </form>
       </div>
     </details>
