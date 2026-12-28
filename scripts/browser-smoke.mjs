@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import ExcelJS from 'exceljs';
+import { buildGstInvoiceWorkbook } from '../src-server/utils/gstInvoiceWorkbook.js';
 import { validateInvoiceInput } from '../src-server/utils/validation.js';
 import { computeTotals, deriveTaxType, amountInWords } from '../src-server/utils/invoiceHelpers.js';
 
@@ -11,12 +14,64 @@ const waitText = async (locator, expected) => {
   assert.match(await locator.innerText(), expected);
 };
 
+const copies = [
+  ['ORIGINAL FOR RECIPIENT', 'ORIGINAL'],
+  ['DUPLICATE FOR TRANSPORTER', 'DUPLICATE'],
+  ['TRIPLICATE FOR SUPPLIER', 'TRIPLICATE'],
+];
+async function assertSheet(sheet, mobile) {
+  await waitText(sheet.locator('.gst-sheet__seller'), /QA Seller/);
+  assert.equal(await sheet.locator('.gst-sheet__gstin').innerText(), 'GSTIN : ' + seller.gstin);
+  await sheet.getByText(seller.address, { exact: true }).waitFor();
+  const cells = await sheet.locator('.gst-sheet__subtotal td').allTextContents();
+  assert.deepEqual(cells.slice(4), mobile
+    ? ['9%', '9', '9%', '9.01', '', '']
+    : ['', '', '', '', '18%', '18.01']);
+  await assertBorders(sheet);
+}
+async function assertBorders(sheet) {
+  await sheet.waitFor({ state: 'visible' });
+  const borders = await sheet.evaluate(async el => {
+    // Layout selection can remount the paper; measure after it has painted.
+    const read = () => {
+      const style = getComputedStyle(el);
+      return ['Top', 'Right', 'Bottom', 'Left'].map(side => [
+        side, style['border' + side + 'Style'], style['border' + side + 'Width'], style['border' + side + 'Color'],
+      ]);
+    };
+    let edges = read();
+    for (let i = 0; i < 30 && edges.some(([, style, width, color]) =>
+      style !== 'solid' || !(parseFloat(width) > 0) || color !== 'rgb(0, 0, 0)'); i++) {
+      await new Promise(requestAnimationFrame);
+      edges = read();
+    }
+    return edges;
+  });
+  for (const [side, style, width, color] of borders) {
+    const details = await sheet.getAttribute('class') + ': ' + JSON.stringify(borders);
+    assert.equal(style, 'solid', side + ' border style: ' + details);
+    // At fractional device scales, Chromium can report subpixel widths;
+    // require a visible nonzero solid black edge, not a particular CSS width.
+    assert.ok(parseFloat(width) > 0, side + ' border width: ' + details);
+    assert.equal(color, 'rgb(0, 0, 0)', side + ' border color: ' + details);
+  }
+}
+
+const exportFailures = [];
 try {
   for (const mobile of [false, true]) {
     const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     let posted = null;
     let invoice = null;
     let unexpected = [];
+    let mockProduct = null;
+    let expired = false;
+    const productWrites = [];
+    const archive = {
+      docsDated: 10,
+      families: [{ material: 'QA limestone', mentions: 6 }, { material: 'QA granite', mentions: 2 }],
+      documentsByMonth: [{ month: '2025-12', count: 3 }, { month: '2026-01', count: 5 }, { month: '2026-03', count: 2 }],
+    };
     await context.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -25,6 +80,31 @@ try {
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const path = url.pathname;
       if (path === '/api/admin/login' && request.method() === 'POST') return route.fulfill({ json: { token: 'qa-token-only' } });
+      if (path === '/api/admin/export-drafts/archive-summary') {
+        assert.equal(request.method(), 'GET');
+        assert.equal(request.headers().authorization, 'Bearer qa-token-only');
+        if (expired) return route.fulfill({ status: 401, json: { error: 'Expired synthetic session' } });
+        return route.fulfill({ json: archive });
+      }
+      if (path === '/api/admin/products' || path === '/api/admin/products/qa-only-product') {
+        assert.equal(request.headers().authorization, 'Bearer qa-token-only');
+        const method = request.method();
+        if (method === 'GET' && path === '/api/admin/products') return route.fulfill({ json: { items: mockProduct ? [mockProduct] : [] } });
+        const data = request.postDataJSON();
+        productWrites.push({ method, data });
+        if (method === 'POST' && path === '/api/admin/products') {
+          assert.equal(data.slug, 'qa-only-product');
+          assert.equal(data.status, 'DRAFT');
+          mockProduct = { ...data, id: 'qa-only-id', revision: 1, historical: [], aliases: [] };
+        } else if (mockProduct && data.revision === mockProduct.revision && path.endsWith('/qa-only-product')) {
+          mockProduct = {
+            ...mockProduct, ...(method === 'DELETE' ? { status: 'ARCHIVED' } : data), revision: mockProduct.revision + 1,
+          };
+        } else {
+          return route.fulfill({ status: 409, json: { error: 'Unexpected synthetic product revision' } });
+        }
+        return route.fulfill({ status: method === 'POST' ? 201 : 200, json: { item: mockProduct } });
+      }
       if (path === '/api/invoices/seller-profile') return route.fulfill({ json: { seller } });
       if (path === '/api/catalog/products') return route.fulfill({ status: 503, json: { error: 'Use static catalog fallback' } });
       if (path === '/api/invoices' && request.method() === 'POST') {
@@ -35,6 +115,10 @@ try {
         invoice = { ...posted, ...totals, _id: 'qa-invoice', invoiceNumber: 'QA/2026', seller,
           taxType: deriveTaxType(posted.placeOfSupplyStateCode, seller.stateCode), amountInWords: amountInWords(totals.grandTotal) };
         return route.fulfill({ status: 201, json: { invoice } });
+      }
+      if (path === '/api/invoices/qa-invoice/excel' && invoice) {
+        const bytes = await buildGstInvoiceWorkbook(invoice).xlsx.writeBuffer();
+        return route.fulfill({ body: Buffer.from(bytes), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       }
       if (path === '/api/invoices/qa-invoice' && invoice) return route.fulfill({ json: { invoice } });
       unexpected.push(path);
@@ -67,8 +151,8 @@ try {
     await page.getByLabel('Buyer GSTIN').fill('37ABCDE1234F1Z5');
     await page.getByRole('button', { name: 'Continue to items' }).click();
     await page.getByLabel('Description of goods').fill('QA stone');
-    await page.getByLabel('Quantity', { exact: true }).fill('2');
-    await page.getByLabel('Unit rate (₹)').fill('100');
+    await page.getByLabel('Quantity', { exact: true }).fill('1');
+    await page.getByLabel('Unit rate (₹)').fill('100.05');
     await page.getByLabel('HSN code').fill('123');
     await page.getByRole('button', { name: 'Continue to review' }).click();
     await waitText(page.getByRole('alert'), /HSN/i);
@@ -80,25 +164,156 @@ try {
     await page.getByRole('button', { name: 'Remove item 2' }).click();
     await page.getByRole('button', { name: 'Continue to review' }).click();
     await waitText(page.locator('.gst-studio__totals'), mobile ? /CGST \+ SGST/ : /IGST/);
-    assert.match(await page.locator('.gst-studio__total-amount').innerText(), /236\.00/);
+    assert.match(await page.locator('.gst-studio__total-amount').innerText(), /118\.06/);
     await page.getByRole('button', { name: 'Preview A4' }).click();
     await page.getByRole('heading', { name: 'Draft A4 preview' }).waitFor();
     const doc = page.getByRole('region', { name: 'GST invoice draft preview' });
     await waitText(doc, /QA stone/);
+    await assertSheet(doc.locator('.gst-sheet'), mobile);
     await page.getByRole('button', { name: 'Return to editor' }).click();
     await page.getByRole('button', { name: 'Preview A4' }).click();
     await page.getByRole('button', { name: 'Save invoice' }).click();
     await page.getByRole('region', { name: 'Invoice document' }).waitFor();
     assert.equal(posted.placeOfSupplyStateCode, mobile ? '37' : '29');
     assert.equal(invoice.taxType, mobile ? 'CGST_SGST' : 'IGST');
-    assert.equal(invoice.grandTotal, 236);
+    assert.equal(invoice.taxAmount, 18.01);
+    assert.equal(invoice.grandTotal, 118.06);
     assert.equal(posted.lineItems.length, 1);
+
+    // Exercise all three issued-copy labels via a synthetic saved record.
+    // Print media is checked before Chromium renders each A4 PDF.
+    for (const [copyType, label] of copies) {
+      invoice = { ...invoice, copyType };
+      await page.reload();
+      const savedDoc = page.getByRole('region', { name: 'Invoice document' });
+      const sheet = savedDoc.locator('.gst-sheet');
+      await waitText(sheet.locator('.gst-sheet__banner span'), new RegExp('^' + label + '$'));
+      await assertSheet(sheet, mobile);
+      await page.emulateMedia({ media: 'print' });
+      await assertSheet(sheet, mobile);
+      const pdf = await page.pdf({ format: 'A4', preferCSSPageSize: true, printBackground: true });
+      assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+      assert.ok(pdf.length > 1000);
+      await page.emulateMedia({ media: 'screen' });
+
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'Download Excel' }).click(),
+      ]);
+      assert.match(download.suggestedFilename(), /\.xlsx$/);
+      assert.equal(await download.failure(), null);
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.readFile(await download.path());
+      const worksheet = workbook.getWorksheet('Invoice');
+      assert.equal(worksheet.getCell('N1').value, label);
+      assert.equal(worksheet.getCell('A2').value, seller.name);
+      assert.equal(worksheet.getCell('L41').value, 118.06);
+      assert.equal(worksheet.getCell('A1').border.top.style, 'medium');
+      assert.equal(worksheet.getCell('A1').border.left.style, 'medium');
+      assert.equal(worksheet.getCell('O45').border.right.style, 'medium');
+      assert.equal(worksheet.getCell('O45').border.bottom.style, 'medium');
+      if (mobile) {
+        assert.equal(worksheet.getCell('K39').value, 9);
+        assert.equal(worksheet.getCell('M39').value, 9.01);
+      } else assert.equal(worksheet.getCell('O39').value, 18.01);
+      await download.delete();
+      console.log((mobile ? 'Mobile' : 'Desktop') + ' ' + label + ' GST print/PDF and XLSX PASS');
+    }
+
+    // Catalog browsing uses the existing static fallback and local reference
+    // photo; no third-party image or live catalog API is requested.
+    await page.goto(origin + '/stones');
+    await page.getByRole('searchbox', { name: 'Search materials' }).fill('Tandur Yellow Limestone');
+    await page.getByRole('link', { name: 'Explore Tandur Yellow Limestone', exact: true }).click();
+    await page.getByRole('heading', { name: 'Tandur Yellow Limestone', exact: true }).waitFor();
+    const photo = page.getByRole('img', { name: 'Tandur Yellow Limestone reference photo', exact: true });
+    await photo.waitFor();
+    assert.ok(await photo.evaluate(async el => { await el.decode(); return el.naturalWidth > 0; }));
+    await page.getByRole('button', { name: 'Add to project selection' }).click();
+    await page.getByRole('button', { name: 'Review project selection' }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Public detail viewport overflow');
+
+    try {
+      await page.goto(origin + '/admin/export-drafts/new');
+      await page.getByRole('button', { name: 'Preview invoice layout' }).click();
+      const exportPreview = page.getByRole('region', { name: 'Legacy export invoice draft preview' });
+      await waitText(exportPreview, /DRAFT \/ NOT FOR ISSUE/);
+      await assertBorders(exportPreview.locator('.gst-sheet--export'));
+      await exportPreview.getByLabel('Print layout').selectOption('commercial');
+      await assertBorders(exportPreview.locator('.legacy-export-draft-paper'));
+      console.log((mobile ? 'Mobile' : 'Desktop') + ' export draft grid and commercial preview borders PASS');
+    } catch (error) {
+      exportFailures.push((mobile ? 'Mobile: ' : 'Desktop: ') + error.message);
+      console.error(exportFailures.at(-1));
+    }
+
+    // All staff product writes below are intercepted; even archive/restore
+    // operates on a single in-memory record, never the existing catalogue.
+    await page.goto(origin + '/admin/products');
+    await page.getByText('No products match those filters.').waitFor();
+    await page.getByRole('button', { name: 'Add product', exact: true }).click();
+    await page.getByLabel('Product name', { exact: true }).fill('QA Only Product');
+    await page.getByLabel('Material family', { exact: true }).fill('Limestone');
+    assert.equal(await page.getByLabel('URL slug').inputValue(), 'qa-only-product');
+    await page.getByLabel('Short description').fill('Synthetic listing only');
+    await page.getByRole('button', { name: 'Create product' }).click();
+    await page.getByText('Saved as a private draft.', { exact: true }).waitFor();
+    assert.equal(mockProduct.revision, 1);
+    await page.getByLabel('Product name', { exact: true }).fill('QA Only Product Edited');
+    await page.getByLabel('Visibility').selectOption('LIVE');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByText('Saved and published.', { exact: true }).waitFor();
+    assert.equal(mockProduct.name, 'QA Only Product Edited');
+    assert.equal(mockProduct.slug, 'qa-only-product');
+    assert.equal(mockProduct.status, 'LIVE');
+    await page.getByRole('searchbox', { name: 'Search products' }).fill('QA Only Product Edited');
+    await page.getByRole('button', { name: 'Edit QA Only Product Edited' }).waitFor();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+    await page.getByText('Archived; hidden from the storefront.', { exact: true }).waitFor();
+    assert.equal(mockProduct.status, 'ARCHIVED');
+    await page.getByRole('button', { name: 'Restore as draft' }).click();
+    await page.getByText('Saved as a private draft.', { exact: true }).waitFor();
+    assert.equal(mockProduct.status, 'DRAFT');
+    assert.equal(mockProduct.revision, 4);
+    assert.deepEqual(productWrites.map(({ method, data }) => [method, data.revision ?? null]),
+      [['POST', null], ['PATCH', 1], ['DELETE', 2], ['PATCH', 3]]);
+    console.log((mobile ? 'Mobile' : 'Desktop') + ' admin product create, edit, publish, archive and restore (mocked) PASS');
+
+    // Verify the actual chart/filter/export UI using synthetic historical data.
+    await page.goto(origin + '/admin/dashboard');
+    await page.getByRole('heading', { name: 'Staff overview' }).waitFor();
+    const monthly = page.getByRole('region', { name: 'Documents by month' });
+    await waitText(monthly.locator('.monthly-report__measures'), /Dated documents · all years\s*10/);
+    await page.getByText('QA limestone', { exact: true }).waitFor();
+    await monthly.getByLabel('Calendar year').selectOption('2026');
+    await waitText(monthly.locator('.monthly-report__measures'), /Dated documents · 2026\s*7/);
+    await monthly.getByText('View monthly counts', { exact: false }).click();
+    await monthly.getByRole('row', { name: 'January 2026 5' }).waitFor();
+    await monthly.getByRole('row', { name: 'March 2026 2' }).waitFor();
+    const [csv] = await Promise.all([
+      page.waitForEvent('download'), monthly.getByRole('button', { name: 'Download monthly CSV' }).click(),
+    ]);
+    assert.equal(csv.suggestedFilename(), 'swamy-invoice-archive-2026.csv');
+    const csvText = await readFile(await csv.path(), 'utf8');
+    assert.equal(csvText, 'month,documents\r\n2026-01,5\r\n2026-03,2\r\n');
+    await csv.delete();
+    console.log((mobile ? 'Mobile' : 'Desktop') + ' dashboard totals, year filter, chart data and CSV (mocked) PASS');
+
+    expired = true;
+    await page.reload();
+    await page.getByRole('heading', { name: 'Staff sign-in' }).waitFor();
+    assert.match(page.url(), /\/admin\/login$/);
+    console.log((mobile ? 'Mobile' : 'Desktop') + ' expired admin session redirect PASS');
+
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
-    console.log((mobile ? 'Mobile' : 'Desktop') + ' GST sign-in, navigation, validation, total, preview and mocked save PASS');
+    console.log((mobile ? 'Mobile' : 'Desktop') + ' GST sign-in, navigation, validation, total, preview, mocked save and public catalogue PASS');
     await context.close();
   }
+  assert.deepEqual(exportFailures, [], 'Export draft border checks failed');
   console.log('Isolated browser smoke tests passed; no production API was called.');
 } finally {
   await browser.close();
 }
+

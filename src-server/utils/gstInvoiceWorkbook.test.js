@@ -46,6 +46,44 @@ describe('GST reference layout workbook', () => {
     expect(s.getCell('O46').value).toBe('');
   });
 
+  it.each([
+    ['ORIGINAL FOR RECIPIENT', 'ORIGINAL'],
+    ['DUPLICATE FOR TRANSPORTER', 'DUPLICATE'],
+    ['TRIPLICATE FOR SUPPLIER', 'TRIPLICATE'],
+  ])('reconciles odd-paise tax and preserves all four borders for %s', async (copyType, label) => {
+    const invoice = { ...synthetic, copyType, taxType: 'CGST_SGST',
+      lineItems: [{ ...synthetic.lineItems[0], qty: 1, rate: 100.05, amount: 100.05 }],
+      taxableValue: 100.05, taxAmount: 18.01, grandTotal: 118.06 };
+    const reread = new ExcelJS.Workbook();
+    await reread.xlsx.load(await buildGstInvoiceWorkbook(invoice).xlsx.writeBuffer());
+    const sheet = reread.getWorksheet('Invoice');
+    expect(sheet.getCell('N1').value).toBe(label);
+    expect(sheet.getCell('A2').value).toBe(invoice.seller.name);
+    expect(sheet.getCell('A3').value).toBe('GSTIN : ' + invoice.seller.gstin);
+    expect(sheet.getCell('A5').value).toBe(invoice.seller.address);
+    expect(sheet.getCell('K39').value).toBe(9);
+    expect(sheet.getCell('M39').value).toBe(9.01);
+    expect(Math.round((sheet.getCell('K39').value + sheet.getCell('M39').value) * 100)).toBe(1801);
+    expect(sheet.getCell('L41').value).toBe(118.06);
+    for (const col of 'ABCDEFGHIJKLMNO') {
+      expect(sheet.getCell(col + '1').border?.top?.style, col + '1 top').toBe('medium');
+      expect(sheet.getCell(col + '45').border?.bottom?.style, col + '45 bottom').toBe('medium');
+    }
+    for (let row = 1; row <= 45; row++) {
+      expect(sheet.getCell('A' + row).border?.left?.style, 'A' + row + ' left').toBe('medium');
+      expect(sheet.getCell('O' + row).border?.right?.style, 'O' + row + ' right').toBe('medium');
+    }
+  });
+
+  it('splits persisted tax in whole paise without changing the total', () => {
+    for (const paise of [0, 1, 2, 3, 1800, 1801, 9999999]) {
+      const [, sgst, , cgst] = gstTaxSummary({ taxType: 'CGST_SGST', taxRate: 18, taxAmount: paise / 100 });
+      expect(Math.round(sgst * 100) + Math.round(cgst * 100)).toBe(paise);
+      expect(Math.round(cgst * 100) - Math.round(sgst * 100)).toBe(paise % 2);
+    }
+    expect(gstTaxSummary({ taxType: 'IGST', taxRate: 18, taxAmount: 18.01 })).toEqual([null, null, null, null, '18%', 18.01]);
+  });
+
   it('formats the date in India and does not assume missing tax', () => {
     expect(gstInvoiceDate('2000-04-01T00:00:00+05:30')).toBe('01-04-2000');
     expect(gstTaxSummary({ taxType: 'IGST' })).toEqual(Array(6).fill(null));
