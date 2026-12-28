@@ -81,7 +81,7 @@ export default function CustomerListPage() {
         title="Customers"
         description="Invoice buyer directory and customer records from qualified enquiries."
         icon={UsersRound}
-        actions={<span className="rounded-lg border border-[#e4ded2] bg-[#fffdfa] px-3 py-2 text-sm font-semibold text-stone-700">{loading ? 'Loading customers…' : `${total.toLocaleString('en-IN')} ${total === 1 ? 'customer' : 'customers'}`}</span>}
+        actions={<span className="rounded-lg border border-[#e4ded2] bg-[#fffdfa] px-3 py-2 text-sm font-semibold text-stone-700">{loading ? 'Loading customers…' : `${total.toLocaleString('en-IN')} ${total === 1 ? 'enquiry record' : 'enquiry records'}`}</span>}
       />
 
       <InvoiceCustomerDirectory />
