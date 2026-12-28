@@ -7,7 +7,7 @@ import ExportDraft from '../models/ExportDraft.js';
 import { verifyAdmin } from '../middleware/auth.js';
 import { connectDB, requireDatabase } from '../config/database.js';
 import {
-  createExportArchiveReport, readExportArchiveReport, readSavedExportArchiveReport, saveExportArchiveReport, validateExportArchiveUpload,
+  createExportArchiveReport, readExportArchiveReport, readSavedExportArchiveReport, validateExportArchiveUpload,
 } from '../services/exportArchiveReport.js';
 import { computeDraftTotals, validateExportDraft } from '../services/exportDrafts.js';
 
@@ -52,8 +52,8 @@ router.put('/archive-summary', async (req, res) => {
   if (!report) return res.status(400).json({ error: 'Upload only unique YYYY-MM months with positive whole-number document counts. No other fields are allowed.' });
   try {
     await connectDB();
-    const createOnly = req.get('If-None-Match') === '*';
-    const saved = createOnly ? await createExportArchiveReport(report) : await saveExportArchiveReport(report);
+    // Archive setup is insert-only. Existing configured or stored data is never replaced.
+    const saved = await createExportArchiveReport(report);
     if (!saved) return res.status(409).json({ error: 'A monthly archive report already exists. Nothing was replaced. Refresh to review it.' });
     return res.json(archiveResponse(saved, 'saved'));
   } catch {
