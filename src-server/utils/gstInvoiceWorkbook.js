@@ -120,14 +120,18 @@ export function buildGstInvoiceWorkbook(invoice) {
   put(`K${++row}:O${row}`, `For :${seller.name ? ' ' + seller.name : ''}`, { align: 'right' });
   height(++row, 10);
   put(`M${++row}:O${row}`, 'Proprietor', center);
+  // Merged cells share styles. Clone each edge cell's style before decorating
+  // it, retaining its internal borders and existing corner borders.
+  const outerEdge = (cell, side) => {
+    cell.style = { ...cell.style, border: { ...cell.border, [side]: edge } };
+  };
   for (let r = 1; r <= row; r++) {
-    const right = sheet.getCell(`O${r}`);
-    // Merged cells share styles, so clone before decorating an outer edge.
-    right.style = { ...right.style, border: { ...right.border, right: edge } };
+    outerEdge(sheet.getCell(`A${r}`), 'left');
+    outerEdge(sheet.getCell(`O${r}`), 'right');
   }
   for (const col of thinGrid) {
-    const cell = sheet.getCell(`${col}${row}`);
-    cell.style = { ...cell.style, border: { ...cell.border, bottom: edge } };
+    outerEdge(sheet.getCell(`${col}1`), 'top');
+    outerEdge(sheet.getCell(`${col}${row}`), 'bottom');
   }
   sheet.pageSetup.printArea = `A1:O${row}`;
   return wb;
