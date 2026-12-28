@@ -28,6 +28,9 @@ html, body {
     max-width: none;
     margin: 0;
     padding: 0;
+    border: 2px solid #000;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   .legacy-draft-continued-warning {
