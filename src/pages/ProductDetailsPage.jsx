@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import ProductSuggestions from '../components/ProductSuggestions';
-import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, ShieldCheck, Truck, Package, Info, MapPin, CheckCircle2, X } from 'lucide-react';
 import PriceEstimatorModal from '../components/PriceEstimatorModal';
 import CallbackForm from '../components/CallbackForm';
@@ -19,16 +19,14 @@ const ProductDetailsPage = () => {
     const { addToCart } = useCart();
     const { showToast } = useToast();
     const [product, setProduct] = useState(null);
-    const [allProducts, setAllProducts] = useState(PREMIUM_STONES); // Use static data
+    const allProducts = PREMIUM_STONES; // Use static data
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState('specs');
     const [quantity, setQuantity] = useState(10);
     const [showDeliveryInfo, setShowDeliveryInfo] = useState(false);
     const containerRef = useRef(null);
     const [unit, setUnit] = useState('piece');
     const [mainImage, setMainImage] = useState('');
     const [isQuantityEditing, setIsQuantityEditing] = useState(false);
-    const [actionStatus, setActionStatus] = useState(null); // null, 'sending', 'success'
 
     // Modal States
     const [isPriceModalOpen, setIsPriceModalOpen] = useState(false);
@@ -57,14 +55,6 @@ const ProductDetailsPage = () => {
         window.scrollTo(0, 0);
     }, [id]);
 
-    const handleAction = (type) => {
-        setActionStatus('sending');
-        setTimeout(() => {
-            setActionStatus('success');
-            setTimeout(() => setActionStatus(null), 3000);
-        }, 1500);
-    };
-
     const toggleQuantityEdit = () => {
         setIsQuantityEditing(!isQuantityEditing);
         if (!isQuantityEditing) {
@@ -82,7 +72,6 @@ const ProductDetailsPage = () => {
             quantity: quantity
         });
         showToast(`${quantity} ${unit}(s) of ${product.name} added to Selection!`, 'success');
-        handleAction('cart');
     };
 
     const handleGetSample = () => {
@@ -95,7 +84,6 @@ const ProductDetailsPage = () => {
             quantity: 1
         });
         showToast(`Sample of ${product.name} added to Selection!`, 'success');
-        handleAction('sample');
     };
 
     const handleProceedFromEstimator = (area, totalPrice) => {

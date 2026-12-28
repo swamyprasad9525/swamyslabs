@@ -80,7 +80,7 @@ export default function InvoiceListPage() {
       a.download = `Invoice_${invoiceNumber.replace(/\//g, '-')}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
-    } catch (err) {
+    } catch {
       alert('Failed to download Excel file. Please try again.');
     } finally {
       setDlLoading(null);
