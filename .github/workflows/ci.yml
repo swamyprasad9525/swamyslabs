@@ -20,6 +20,7 @@ jobs:
       - run: npm run lint -- --max-warnings=0
       - run: npm test
       - run: npm run build
+      - run: npm run test:seo
       - name: Install isolated browser test runner
         run: |
           npm install --prefix "$RUNNER_TEMP/swamy-browser" --no-save playwright@1.57.0
@@ -33,3 +34,4 @@ jobs:
             sleep 1
           done
           node scripts/browser-smoke.mjs
+          node scripts/seo-browser-smoke.mjs

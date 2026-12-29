@@ -1,7 +1,6 @@
 import { ArrowRight, ArrowUpRight, Layers3, Ruler, PackageCheck, FileCheck2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import SEO from '../components/SEO';
-import SchemaMarkup from '../components/SchemaMarkup';
 import { useBuyerCatalog } from '../context/BuyerCatalogContext';
 import TradeHero from '../components/home/TradeHero';
 import StoneCard from '../components/stones/StoneCard';
@@ -24,8 +23,7 @@ export default function HomePage() {
   const featuredBuyerMaterials = items.filter((stone) => stone.featured);
   return (
     <main className="bg-[#f5f5ee] text-[#172c22]">
-      <SEO title="Natural Stone for Trade & Projects | Swamy Slabs" description="Indian limestone, stone processing and project supply from Betamcherla. Explore selected stone ranges and request a trade quote with your specifications." canonicalPath="/" />
-      <SchemaMarkup />
+      <SEO title="Swamy Slabs | Bethamcherla Stone Manufacturer & Supplier" description="Indian limestone, stone processing and project supply from Bethamcherla, Andhra Pradesh. Explore selected stone ranges and request a trade quote with your specifications." canonicalPath="/" />
       <TradeHero />
 
       <section className="border-b border-[#d6ddce] bg-[#e8eee3]" aria-label="For trade buyers">

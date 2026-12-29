@@ -1,3 +1,4 @@
+import { catalogImageProps } from '../../lib/responsiveImages';
 import { useState } from 'react';
 import { Camera } from 'lucide-react';
 
@@ -14,7 +15,7 @@ export default function MaterialArtwork({ material, className = '' }) {
   return (
     <div className={`relative isolate overflow-hidden bg-gradient-to-br ${tones[material.tone] || tones.graphite} ${className}`}>
       {image && image !== failedImage ? <>
-        <img src={image} alt={`${material.name} ${material.referenceMedia ? 'reference photo' : 'sample'}`} loading="lazy" decoding="async" onError={() => setFailedImage(image)} className="absolute inset-0 size-full object-cover" />
+        <img src={image} {...catalogImageProps(image, "(max-width: 639px) 94vw, (max-width: 1023px) 46vw, 28vw")} alt={`${material.name} ${material.referenceMedia ? 'reference photo' : 'sample'}`} loading="lazy" decoding="async" onError={() => setFailedImage(image)} className="absolute inset-0 size-full object-cover" />
         {material.referenceMedia && <span className="absolute bottom-3 left-3 bg-[#172820]/90 px-2 py-1 text-xs font-semibold text-white">Reference image</span>}
       </> : (
         <>

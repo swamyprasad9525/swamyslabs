@@ -167,7 +167,7 @@ export default function ContactPage() {
     <>
       <SEO
         title="Request a Stone Quote | Swamy Slabs"
-        description="Request a trade quotation for natural stone from Swamy Slabs in Betamcherla. Share your required material, finish, dimensions, quantity and destination."
+        description="Request a trade quotation for natural stone from Swamy Slabs in Bethamcherla. Share your required material, finish, dimensions, quantity and destination."
         canonicalPath="/contact"
       />
       <section className="bg-[#232720] text-[#faf8ef]">
@@ -187,7 +187,7 @@ export default function ContactPage() {
             <h2 className="mt-2 font-serif text-2xl text-stone-950">Speak directly</h2>
             <a href="mailto:swamyslabsindustries@gmail.com" className="mt-3 flex min-w-0 items-center gap-2 break-all text-sm font-semibold text-stone-800 underline underline-offset-4"><Mail size={16} className="shrink-0" aria-hidden="true"/>swamyslabsindustries@gmail.com</a>
             <a href="https://wa.me/919381260584?text=Hello%20Swamy%20Slabs%2C%20I%20have%20a%20stone%20trade%20enquiry." className="flex items-center gap-2 text-sm font-semibold text-stone-800 underline underline-offset-4" rel="noreferrer" target="_blank"><MessageCircle size={16} aria-hidden="true"/>WhatsApp enquiries <ArrowUpRight size={13} aria-hidden="true"/></a>
-            <p className="mt-3 flex items-start gap-2 border-t border-stone-200 pt-4 text-sm leading-6 text-stone-700"><MapPin size={16} className="mt-1 shrink-0" aria-hidden="true"/>Betamcherla, Andhra Pradesh, India</p>
+            <p className="mt-3 flex items-start gap-2 border-t border-stone-200 pt-4 text-sm leading-6 text-stone-700"><MapPin size={16} className="mt-1 shrink-0" aria-hidden="true"/>Bethamcherla (Betamcherla), Andhra Pradesh, India</p>
           </div>
           <div className="border border-stone-200 bg-[var(--color-surface-muted)] p-6">
             <h2 className="font-serif text-2xl text-stone-950">Before placing an order</h2>

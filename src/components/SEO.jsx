@@ -20,12 +20,12 @@ const SEO = ({ title, description, keywords, canonicalUrl, canonicalPath, ogImag
             <meta name="description" content={description} />
             {keywords && <meta name="keywords" content={keywords} />}
             <meta name="robots" content={noIndex ? 'noindex, nofollow' : 'index, follow'} />
-            <link rel="canonical" href={canonical} />
+            {!noIndex && <link rel="canonical" href={canonical} />}
 
             {/* Open Graph / Facebook */}
             <meta property="og:type" content={type} />
             <meta property="og:site_name" content="Swamy Slabs" />
-            <meta property="og:url" content={canonical} />
+            {!noIndex && <meta property="og:url" content={canonical} />}
             <meta property="og:title" content={fullTitle} />
             <meta property="og:description" content={description} />
             <meta property="og:image" content={imageUrl} />

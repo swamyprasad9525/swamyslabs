@@ -1,3 +1,4 @@
+import { catalogImageProps } from '../../lib/responsiveImages';
 import { useState } from 'react';
 import { ArrowRight, ArrowUpRight, MapPin, ScanLine } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -31,16 +32,16 @@ export default function TradeHero() {
           <h1 id="trade-headline" className="mt-5 font-serif text-[clamp(2.6rem,6vw,6.55rem)] font-semibold leading-[.99] tracking-[-.062em] text-[#202e28] sm:mt-6">
             Natural stone.<br /><span className="text-[#4b5d4d]">Cut to your brief.</span>
           </h1>
-          <p className="mt-5 max-w-xl text-base leading-7 text-[#46524a] sm:mt-6 sm:text-lg sm:leading-8">Explore Indian limestone, sandstone, paving and slabs. Tell us the finish, quantity and destination you need for a trade quote.</p>
+          <p className="mt-5 max-w-xl text-base leading-7 text-[#46524a] sm:mt-6 sm:text-lg sm:leading-8">Swamy Slabs supplies Indian limestone, sandstone, paving and slabs. Tell us the finish, quantity and destination you need for a trade quote.</p>
           <div className="mt-6 flex flex-wrap gap-2.5 sm:mt-8">
             <Link to={buyerQuotePath()} className="buyer-action buyer-action-dark">Request a trade quote <ArrowUpRight size={17} aria-hidden="true" /></Link>
             <Link to="/stones" className="buyer-action trade-action-secondary">Browse materials <ArrowRight size={17} aria-hidden="true" /></Link>
           </div>
-          <p className="mt-6 flex items-center gap-2 text-xs font-semibold text-[#536252] sm:mt-8 sm:text-sm"><MapPin size={15} aria-hidden="true" /> Betamcherla, Andhra Pradesh, India</p>
+          <p className="mt-6 flex items-center gap-2 text-xs font-semibold text-[#536252] sm:mt-8 sm:text-sm"><MapPin size={15} aria-hidden="true" /> Bethamcherla (Betamcherla), Andhra Pradesh, India</p>
         </div>
         <figure className="min-w-0 overflow-hidden rounded-[1.15rem] border border-[#cbbda9] bg-[#f9f5ee] shadow-[0_20px_55px_-26px_#6e574c80]">
           <div className="relative isolate aspect-[1.5] overflow-hidden bg-[#344238] sm:aspect-[1.62]">
-            {showImage ? <img key={image} src={image} fetchPriority={selected === examples[0].slug ? 'high' : 'auto'} decoding="async" onError={() => setBroken(image)} alt={`${material.name} ${material.referenceMedia ? 'reference photograph' : 'product photograph'}`} className="absolute inset-0 size-full object-cover" style={{objectPosition: example.position}} />
+            {showImage ? <img key={image} src={image} {...catalogImageProps(image, "(max-width: 639px) 94vw, (max-width: 1023px) 90vw, 50vw")} fetchpriority={selected === examples[0].slug ? 'high' : 'auto'} decoding="async" onError={() => setBroken(image)} alt={`${material.name} ${material.referenceMedia ? 'reference photograph' : 'product photograph'}`} className="absolute inset-0 size-full object-cover" style={{objectPosition: example.position}} />
               : <div className="absolute inset-0 trade-stone-fallback" aria-hidden="true" />}
             <span className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full bg-[#14251e]/95 px-3 py-2 text-[.72rem] font-semibold text-white sm:left-5 sm:top-5">
               <ScanLine size={14} aria-hidden="true" /> {showImage ? (material.referenceMedia ? 'Reference image' : 'Product photo') : (pending ? 'Loading materials…' : 'Browse the stone collection')}

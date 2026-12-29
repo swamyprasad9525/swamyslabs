@@ -22,6 +22,7 @@ export default function PublicFooter() {
               <li><Link to="/buyer-guide">Buyer guide</Link></li>
               <li><Link to="/project-planner">Project planner</Link></li>
               <li><Link to="/about">About</Link></li>
+              <li><Link to="/bethamcherla-stones">Bethamcherla stones</Link></li>
               <li><Link to="/contact">Contact</Link></li>
             </ul>
           </div>
@@ -34,6 +35,7 @@ export default function PublicFooter() {
           <div>
             <h2 className="footer-heading">Start a conversation</h2>
             <ul className="footer-links">
+              <li>Bethamcherla (Betamcherla), Andhra Pradesh, India</li>
               <li><a href="tel:+919381260584">+91 93812 60584</a></li>
               <li><a href="mailto:kolliswami784@gmail.com">kolliswami784@gmail.com</a></li>
               <li><a href="https://wa.me/919381260584?text=Hi%2C%20I%20would%20like%20to%20discuss%20a%20stone%20project." target="_blank" rel="noopener noreferrer">WhatsApp</a></li>

@@ -4,10 +4,13 @@ const SITE_URL = 'https://swamyslabs.vercel.app';
 
 export default function SchemaMarkup() {
     const organizationSchema = {
-        '@context': 'https://schema.org',
-        '@type': 'Organization',
+        '@type': ['Organization', 'LocalBusiness'],
         '@id': `${SITE_URL}/#organization`,
         name: 'Swamy Slabs',
+        alternateName: 'Swamy Slabs Industries',
+        telephone: '+919381260584',
+        email: 'kolliswami784@gmail.com',
+        address: { '@type': 'PostalAddress', addressLocality: 'Bethamcherla', addressRegion: 'Andhra Pradesh', addressCountry: 'IN' },
         url: SITE_URL,
         logo: {
             '@type': 'ImageObject',
@@ -39,7 +42,7 @@ export default function SchemaMarkup() {
 
     return (
         <Helmet>
-            <script type="application/ld+json">{JSON.stringify(organizationSchema)}</script>
+            <script type="application/ld+json">{JSON.stringify({ "@context": "https://schema.org", "@graph": [organizationSchema, { "@type": "WebSite", "@id": SITE_URL + "/#website", name: "Swamy Slabs", url: SITE_URL, publisher: { "@id": SITE_URL + "/#organization" } }] })}</script>
         </Helmet>
     );
 }

@@ -6,7 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import { jsxReferences } from './scripts/eslint-jsx-references.js'
 
 export default defineConfig([
-  globalIgnores(['dist', 'node_modules']),
+  globalIgnores(['dist', 'seo-dist', 'node_modules']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

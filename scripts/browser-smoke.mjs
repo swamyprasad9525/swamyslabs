@@ -8,7 +8,7 @@ import { computeTotals, deriveTaxType, amountInWords } from '../src-server/utils
 
 const origin = 'http://127.0.0.1:4173';
 const seller = { name: 'QA Seller (synthetic)', gstin: '37ABCDE1234F1Z5', stateCode: '37', state: 'ANDHRA PRADESH', address: 'QA address' };
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 const waitText = async (locator, expected) => {
   await locator.waitFor({ state: 'visible' });
   assert.match(await locator.innerText(), expected);
