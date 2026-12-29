@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import AboutSection from './components/AboutSection';
+import AboutPage from './pages/AboutPage';
 import AdminGuard from './components/admin/AdminGuard';
 import PublicLayout from './components/layout/PublicLayout';
 import SEO from './components/SEO';
@@ -9,6 +9,7 @@ import { AdminProvider } from './context/AdminContext';
 import HomePage from './pages/HomePage';
 import { getStoneById } from './lib/catalog';
 
+const BethamcherlaPage = lazy(() => import('./pages/BethamcherlaPage'));
 const StonesPage = lazy(() => import('./pages/StonesPage'));
 const StoneDetailsPage = lazy(() => import('./pages/StoneDetailsPage'));
 const ProjectPlannerPage = lazy(() => import('./pages/ProjectPlannerPage'));
@@ -83,12 +84,8 @@ export default function App() {
             <Route path="/project-planner" element={<PageTransition><ProjectPlannerPage /></PageTransition>} />
             <Route path="/collection" element={<Navigate to="/stones" replace />} />
             <Route path="/collection/:id" element={<LegacyStoneRedirect />} />
-            <Route path="/about" element={
-              <PageTransition>
-                <SEO canonicalPath="/about" title="About Swamy Slabs | Natural Stone Processing" description="Learn about Swamy Slabs and its approach to natural stone selection, shaping, finishing and calibration for project use." />
-                <div className="min-h-screen bg-stone-50"><AboutSection /></div>
-              </PageTransition>
-            } />
+            <Route path="/about" element={<PageTransition><AboutPage /></PageTransition>} />
+            <Route path="/bethamcherla-stones" element={<PageTransition><BethamcherlaPage /></PageTransition>} />
             <Route path="/buyer-guide" element={<PageTransition><BuyerGuidePage /></PageTransition>} />
             <Route path="/contact" element={<PageTransition><ContactPage /></PageTransition>} />
             <Route path="*" element={<PageTransition><NotFoundPage /></PageTransition>} />

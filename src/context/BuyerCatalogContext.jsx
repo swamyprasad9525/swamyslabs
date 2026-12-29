@@ -56,8 +56,8 @@ function createView(snapshot, pending) {
 
 const fallbackView = createView(fallback, false);
 
-export function BuyerCatalogProvider({ children }) {
-  const [snapshot, setSnapshot] = useState(readCache);
+export function BuyerCatalogProvider({ children, initialCatalog }) {
+  const [snapshot, setSnapshot] = useState(() => initialCatalog || readCache());
 
   useEffect(() => {
     let controller;

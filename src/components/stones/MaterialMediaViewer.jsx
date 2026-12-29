@@ -1,3 +1,4 @@
+import { catalogImageProps } from '../../lib/responsiveImages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -353,11 +354,12 @@ export default function MaterialMediaViewer({ images, materialName }) {
             <img
               key={currentMedia.src}
               src={currentMedia.src}
+              {...catalogImageProps(currentMedia.src, "(max-width: 1023px) 94vw, 50vw")}
               alt={currentMedia.alt}
               onError={() => recordImageError(currentMedia.src)}
               width="1200"
               height="1200"
-              fetchPriority="high"
+              fetchpriority="high"
               decoding="async"
               className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025] motion-reduce:transform-none motion-reduce:transition-none"
             />

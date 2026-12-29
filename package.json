@@ -7,12 +7,13 @@
   "scripts": {
     "dev": "vite",
     "prebuild": "node scripts/generate-sitemap.js",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-seo.js",
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview",
     "server": "node server.js",
-    "postbuild": "node scripts/omit-legacy-public-images.js"
+    "postbuild": "node scripts/omit-legacy-public-images.js",
+    "test:seo": "node scripts/seo-smoke.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.88.17",

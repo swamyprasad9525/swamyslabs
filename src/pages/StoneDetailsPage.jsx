@@ -40,10 +40,18 @@ export default function StoneDetailsPage() {
       { '@type': 'ListItem', position: 3, name: stone.name, item: toAbsoluteSiteUrl(canonicalPath) },
     ],
   };
+  const productSchema = {
+    '@context': 'https://schema.org', '@type': 'Product',
+    '@id': toAbsoluteSiteUrl(canonicalPath) + '#product',
+    url: toAbsoluteSiteUrl(canonicalPath), name: stone.name,
+    description: stone.shortDescription, category: stone.materialFamily,
+    brand: { '@type': 'Brand', name: 'Swamy Slabs' },
+    ...(!stone.referenceMedia && stone.images.length ? { image: stone.images.map(toAbsoluteSiteUrl) } : {}),
+  };
   return (
     <main className="bg-[#f5f5ee] text-[#192d24]">
-      <SEO title={stone.name} description={stone.shortDescription} canonicalPath={canonicalPath} ogImage={stone.images[0]} />
-      <Helmet><script type="application/ld+json">{JSON.stringify(structuredData)}</script></Helmet>
+      <SEO title={`${stone.name} Supplier`} description={stone.shortDescription} canonicalPath={canonicalPath} ogImage={stone.images[0]} />
+      <Helmet><script type="application/ld+json">{JSON.stringify([structuredData, productSchema]).replace(/</g, '\\u003c')}</script></Helmet>
       <Container size="wide" className="pt-8">
         <nav aria-label="Breadcrumb"><ol className="flex flex-wrap items-center gap-2 text-sm"><li><Link to="/" className="underline underline-offset-4">Home</Link></li><li aria-hidden="true"><ChevronRight size={14} /></li><li><Link to="/stones" className="underline underline-offset-4">Materials</Link></li><li aria-hidden="true"><ChevronRight size={14} /></li><li aria-current="page">{stone.name}</li></ol></nav>
         <div className="grid gap-8 py-10 lg:grid-cols-2 lg:items-start lg:gap-14 lg:py-16">
@@ -72,7 +80,7 @@ export default function StoneDetailsPage() {
           <dl className="border-t border-[#aabcac]">
             <div className="grid gap-2 border-b border-[#aabcac] py-5 sm:grid-cols-2"><dt className="font-semibold">Finishes to discuss</dt><dd>{stone.finishes.join(', ') || 'Ask about finishes'}</dd></div>
             <div className="grid gap-2 border-b border-[#aabcac] py-5 sm:grid-cols-2"><dt className="font-semibold">Applications to discuss</dt><dd>{stone.applications.join(', ') || 'Send your project details'}</dd></div>
-            {stone.familySlug && <div className="border-b border-[#aabcac] py-5"><Link className="font-semibold underline underline-offset-4" to={`/stones/${stone.familySlug}`}>See related material formats</Link></div>}
+            {stone.familySlug && buyerMaterials.some(item => item.slug === stone.familySlug) && <div className="border-b border-[#aabcac] py-5"><Link className="font-semibold underline underline-offset-4" to={`/stones/${stone.familySlug}`}>See related material formats</Link></div>}
           </dl></>}
         </Container>
       </section>
